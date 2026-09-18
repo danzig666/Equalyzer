@@ -1,40 +1,100 @@
 # Equalyzer
 
-Equalyzer is a QGIS Python plugin for splitting selected polygon features into equal-area parts or into a requested number of parts.
+Equalyzer is a QGIS Python plugin that splits selected polygon features into parts of a given target area, or into a requested number of equal-area parts, using straight cuts that are strictly parallel to a direction line you draw.
+
+Version 1.6.0 is a major rewrite of the splitting engine. It handles branched, comb-, U- and H-shaped polygons and polygons with holes by cutting individual branches locally, while never changing the cut direction.
+
+> **Status:** experimental. The engine is covered by QGIS-free regression tests, but native QGIS/Windows runtime verification is still pending (see [Tests](#tests)).
+> The user interface is currently in Hungarian; a detailed Hungarian guide is in [`README_HU.txt`](README_HU.txt).
+
+![Equalyzer in action](screencapture.gif)
 
 ## Requirements
 
-- QGIS 3.16 or newer
-- A polygon or multipolygon vector layer
-- A projected CRS is recommended for accurate area work
+- QGIS 3.16 or newer (metadata allows loading up to 4.99)
+- A polygon or multipolygon vector layer in a **projected** CRS
+- 2D polygons with straight segments (Z/M and curved geometries are not silently converted)
+
+No extra Python packages are needed to use the plugin.
+
+## Installation
+
+1. Download `Equalyzer_1.6.0.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
+2. In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**, pick the zip (no need to unpack it).
+3. Restart QGIS after upgrading so the new Python modules are loaded instead of the old ones.
 
 ## Usage
 
-1. Select one or more polygon features.
-2. Start either `Equal Area` or `Equal Parts` from the plugin menu or toolbar.
-3. Draw a direction line on the map. Cut lines are created parallel to this line.
-4. Optionally pick the side to start from.
-5. Set the target area or number of parts.
-6. Use `Preview` to inspect the result, then `Apply` to create the output layer.
+1. Select one or more polygon features on the source layer.
+2. Start one of the two tools from the plugin menu or toolbar:
+   - **Split by target area** – full parts of the given area plus a remainder.
+   - **Split into N equal parts** – exactly N connected, equal-area parts per feature.
+3. Click two points on the map to draw the direction line. All new cut edges are parallel to it.
+4. Optionally pick a preferred starting side.
+5. Set the target area or the number of parts, and optionally the search thoroughness (1–5, default 3).
+6. Use **Preview** to inspect the result. Clicking a row (or moving with the arrow keys) in the result table highlights that part on the map.
+7. **Apply** writes the validated parts to a new temporary layer. Save it (e.g. to GeoPackage) to keep it. The source layer is never modified.
 
-The plugin creates a new temporary layer with these fields:
+A long computation can be stopped with the cancel button.
 
-- `source_fid`
-- `part_id`
-- `area_val`
-- `area_txt`
+## How splitting works
 
-## Splitting behavior
+- **Parallel cuts first.** The fast full-width parallel split is tried first. If it cannot produce valid connected parts, local branch handling starts automatically – no extra option and no manual branch selection needed.
+- **Local branch cuts.** A local cut crosses only the chosen branch and may end at that branch's existing boundary instead of cutting through other branches. The engine follows the topological events between projected vertices; it does not rasterize or merge approximate cells.
+- **Branch corridors and holes.** Pieces between two parallel cuts in a monotone branch corridor can be separated, which also allows splitting shapes that wrap around interior holes.
+- **Bounded backtracking.** Alternative branches and cut orders are searched, and the *complete* final partition is validated, not just the next part. Higher thoroughness widens the search; it never loosens the accepted accuracy.
 
-The primary splitter uses straight cuts and `QgsGeometry.splitGeometry()` so the original polygon boundary is preserved except where a real cut intersects it.
+### Fixed rules
 
-For area mode, full parts are created at the requested target area. Any remaining area is kept as the final part.
+- Every new edge is a straight line parallel to the direction line (in source-layer coordinates). There are no alternate angles, stepped connectors or artificial corridors. The starting side is only a preference.
+- Area is **planar only**: `QgsGeometry.area()` in the source layer's coordinate units squared (m² for metric CRSs, ft² for foot-based ones). Project ellipsoid, area units and map CRS have no effect. Geographic (degree-based) layers must first be exported to a suitable projected CRS – changing the map CRS is not enough.
+- **Count mode:** exactly N connected, equal-area parts per selected feature.
+- **Area mode:** full target-area parts plus at most one remainder per originally connected input polygon (separate islands may get their own remainder). Remainders are listed after the parts of their component. If the area divides exactly, there is no remainder.
 
-For difficult concave polygons, a straight cut may not be able to keep both sides as single connected polygons. In that case Equalyzer falls back to the connected splitter. The fallback is reported in Preview, Apply, and the QGIS message log. Fallback output can contain extra short boundary segments because it uses a strip-based connected partition.
+### Validation
 
-## Notes
+Each result is checked for part count, validity, connectivity and area of every part, full coverage, no overhang or overlap, preservation of the original exterior/interior boundaries, parallelism of new edges, and unchanged number of islands and holes.
 
-- Area values are measured with QGIS `QgsDistanceArea`.
-- If ellipsoid measurement is enabled in the project, areas are measured using the project ellipsoid.
-- Higher precision affects the connected fallback splitter, not the strict straight-cut path.
+The relative area tolerance is 1e-7, with a small absolute rounding tolerance for tiny areas. Shared cut nodes are conformed numerically within a strict, scale-derived bound (original vertices are protected; no grid snapping or buffering). Audit values are stored in the output layer's custom properties.
 
+If no valid partition is found, no partial or invalid output is produced and the cut direction is never changed. Running out of search budget is reported separately from a genuinely failed search – try thoroughness 4 or 5. Note that a given direction, target and connectivity requirement can be genuinely impossible to satisfy.
+
+Limits: at most 10,000 parts per polygon and 50,000 per operation. Preview and table show the first 1,000 parts; validation and Apply handle all of them.
+
+## Output layer
+
+The output keeps the source attributes and adds these diagnostic fields (renamed with a suffix if they collide with existing names):
+
+| Field | Meaning |
+|---|---|
+| `source_fid` | Feature ID of the source polygon |
+| `part_id` | Global part number |
+| `source_part` | Part index within the source feature |
+| `component_id` | Connected component of the source feature |
+| `area_val` / `area_txt` | Planar area (numeric / label with unit) |
+| `target_val` | Target area for the part |
+| `delta_val` | Difference from the target |
+| `part_method` | `parallel`, `parallel_local` or `unchanged` |
+| `remainder` | True for remainder parts in area mode |
+
+## Tests
+
+`tests/reports` contains logs of the test runs. The QGIS-free regression suites run the production engine with Shapely/GEOS geometries (Shapely is only needed for these):
+
+```bash
+python -m Equalyzer.tests.test_regression
+python -m Equalyzer.tests.test_branches
+```
+
+Native QGIS smoke test, from the QGIS Python console:
+
+```python
+from Equalyzer.tests.qgis_smoke_test import run
+run(iface)
+```
+
+The smoke test restores saved plugin and project settings and does not write to source layers.
+
+## License
+
+See [LICENSE](LICENSE).

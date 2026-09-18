@@ -7,8 +7,6 @@ Version 1.6.0 is a major rewrite of the splitting engine. It handles branched, c
 > **Status:** experimental. The engine is covered by QGIS-free regression tests, but native QGIS/Windows runtime verification is still pending (see [Tests](#tests)).
 > The user interface is currently in Hungarian; a detailed Hungarian guide is in [`README_HU.txt`](README_HU.txt).
 
-![Equalyzer in action](screencapture.gif)
-
 ## Requirements
 
 - QGIS 3.16 or newer (metadata allows loading up to 4.99)

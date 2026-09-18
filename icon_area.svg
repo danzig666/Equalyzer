@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>Célterület szerinti poligonfelosztás</title>
+  <desc>Azonos méretű zöld sávok, külön jelölt maradék és m² mértékegység.</desc>
+  <rect x="2" y="2" width="28" height="28" rx="1.5" fill="#89ddc8" stroke="#fff" stroke-width="3.6"/>
+  <path d="M2 3.5Q2 2 3.5 2H10V30H3.5Q2 30 2 28.5Z" fill="#45bca3"/>
+  <path d="M18 2H26V30H18Z" fill="#53c8ae"/>
+  <path d="M26 2H28.5Q30 2 30 3.5V28.5Q30 30 28.5 30H26Z" fill="#f4c56a"/>
+  <path d="M10 2V30M18 2V30M26 2V30" fill="none" stroke="#233b43" stroke-width="1.3"/>
+  <rect x="2" y="2" width="28" height="28" rx="1.5" fill="none" stroke="#233b43" stroke-width="1.7"/>
+  <rect x="6" y="9" width="21" height="15" rx="2" fill="#fff" stroke="#233b43" stroke-width="1"/>
+  <path d="M9 21V14.5M9 16Q10 13.5 12 14.5Q13 15 13 17V21M13 16Q14 13.5 16 14.5Q17 15 17 17V21" fill="none" stroke="#233b43" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 13Q20 11 22 11Q24 11 24 13Q24 14 22 15Q20 16 20 17H24" fill="none" stroke="#233b43" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

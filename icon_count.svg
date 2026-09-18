@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>Felosztás N egyenlő területű részre</title>
+  <desc>Három egyforma poligonrész, jól elkülönülő 1, 2 és 3 számozással.</desc>
+  <rect x="2" y="2" width="28" height="28" rx="1.5" fill="#c5e4fa" stroke="#fff" stroke-width="3.6"/>
+  <path d="M2 3.5Q2 2 3.5 2H11.333V30H3.5Q2 30 2 28.5Z" fill="#7fc2eb"/>
+  <path d="M20.667 2H28.5Q30 2 30 3.5V28.5Q30 30 28.5 30H20.667Z" fill="#9dd2f0"/>
+  <path d="M11.333 2V30M20.667 2V30" fill="none" stroke="#233b43" stroke-width="1.5"/>
+  <rect x="2" y="2" width="28" height="28" rx="1.5" fill="none" stroke="#233b43" stroke-width="1.7"/>
+  <g fill="none" stroke="#233b43" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.8 13.9L7.1 12.2V21M4.9 21H9.2"/>
+    <path d="M13.5 14.2C13.5 11.4 18.5 11.4 18.5 14.2C18.5 16.2 13.5 18.5 13.5 21H18.5"/>
+    <path d="M23 12.7C29 10.6 29 17 24.9 16.3C29.5 15.8 29.2 23.4 23 20.8"/>
+  </g>
+</svg>

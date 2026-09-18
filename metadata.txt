@@ -1,8 +1,9 @@
 [general]
 name=Equalyzer - Split Polygons into Equal Areas or Parts
 qgisMinimumVersion=3.16
-description=Splits polygons into equal areas or equal parts easily
-version=1.4.5
+qgisMaximumVersion=4.99
+description=Branch-aware planar polygon splitting with strictly parallel straight cuts and clickable preview highlighting
+version=1.6.0
 author=Abel Koszeghy
 email=abelke@gmail.com
 
@@ -12,7 +13,10 @@ homepage=https://github.com/danzig666/Equalyzer
 tracker=https://github.com/danzig666/Equalyzer/issues
 repository=https://github.com/danzig666/Equalyzer
 
-changelog = 1.4.5 Added strict straight-cut splitting as the primary path for area and count modes, preserving original polygon boundaries except at real cut intersections. Falls back to the connected splitter when strict cuts cannot keep connected single-polygon parts, and now reports fallback use in Preview, Apply, and the QGIS message log. Updated splitGeometry calls for QGIS 3/4 compatibility.
+changelog = 1.6.0 Added event-based local parallel cuts, monotone branch corridors and hole-cycle handling; bounded cancellable backtracking with final coverage validation. Preserves fixed planar source-CRS measurement, fixed cut direction, target/remainder semantics and table highlighting. Added independent boundary/direction audits, numerically conformed shared nodes and extended regression/native tests.
+  1.5.1 Fixed measurement to planar source-CRS coordinate units squared; removed ellipsoidal/project measurement choice and all alternate-angle code. Added row-selection map highlighting with cleanup and CRS-aware redraw. Includes updated regression and native smoke tests.
+  1.5.0 Reworked validated split engine, explicit adaptive-cut option, target-area remainder handling, preserved source attributes, cancellable tasks, and clearer SVG toolbar icons. Experimental release; native QGIS integration has not been runtime-verified in the preparation environment.
+  1.4.5 Added strict straight-cut splitting as the primary path for area and count modes, preserving original polygon boundaries except at real cut intersections. Falls back to the connected splitter when strict cuts cannot keep connected single-polygon parts, and now reports fallback use in Preview, Apply, and the QGIS message log. Updated splitGeometry calls for QGIS 3/4 compatibility.
   1.4.2 Added saved Precision setting for connected concave splitting. Higher precision uses finer strip graphs, multiple seed offsets and more rebalancing iterations; dialog geometry is saved/restored through QGIS settings.
   1.4.1 Removed unsupported QgsGeometry.boundary() call for older QGIS versions. Uses bbox-overlap plus geometry distance for strip adjacency. Evaluates multiple strip resolutions and keeps the best balanced exact-count result.
   1.4.0 Replaced count-mode concave splitting with connected graph partitioning. Produces exactly the requested number of connected output polygons. Added boundary-node rebalancing to improve equal-area results on irregular shapes.
@@ -73,11 +77,11 @@ hasProcessingProvider=no
 tags=python,split,polygon,divide
 
 icon=icon_area.png
-experimental=False
+experimental=True
 
 deprecated=False
 
-Category of the plugin: Raster, Vector, Database or Web
+# Category of the plugin: Raster, Vector, Database or Web
 category=Vector
 
 # If the plugin can run on QGIS Server.

@@ -1,0 +1,136 @@
+Equalyzer 1.6.0 – helyi, párhuzamos poligonfelosztás
+==================================================
+Kísérleti kiadás. Az 1.5.1 működésének bővítése; natív QGIS/Windows-futtatási
+ellenőrzés a csomag készítési környezetében nem történt.
+
+Telepítés és használat
+---------------------
+QGIS bővítménykezelő → Telepítés ZIP-ből → Equalyzer_1.6.0.zip.
+Nem kell előre kicsomagolni. Frissítés után indítsd újra a QGIS-t, hogy a
+korábbi Python-modulok helyett biztosan az új változat töltődjön be.
+A csomag egyetlen Equalyzer pluginmappát tartalmaz.
+
+Jelölj ki poligonokat a forrásrétegen, válaszd a célterület vagy darabszám
+szerinti felosztást, és rajzold meg az irányvonal két pontját. A kezdőoldal
+kijelölése nem kötelező. Előnézet után a táblázat egy sorára kattintva a
+megfelelő rész kiemelést kap. Az Alkalmazás az ellenőrzött geometriákat
+új, ideiglenes rétegbe írja; megtartásához mentsd például GeoPackage-be.
+Az eredeti réteg geometriája és attribútumai nem változnak.
+
+Mi új az 1.6.0-ban?
+------------------
+A korábbi, gyors, teljes keresztmetszetű párhuzamos felosztás maradt az
+első lépés. Amikor az nem ad megfelelő összefüggő részeket, automatikusan
+elindul a helyi ágkezelés. Ehhez nincs új kapcsoló és nem kell előre
+kijelölni az egyes ágakat.
+
+A helyi vágás csak a kiválasztott ágon halad át, és annak meglévő határán
+véget érhet: nem kötelező ugyanazzal a vágással a másik ágat is elvágni.
+A motor a vetített töréspontok közötti topológiai eseményeket követi;
+nem raszterezéssel és nem közelítő cellák összevonásával osztja a területet.
+A monoton ágfolyosók két párhuzamos vágás közötti darabja is leválasztható,
+amivel bizonyos belső lyukakat körülvevő alakzatok felosztása is megoldható.
+
+Visszalépéses keresés vizsgálja az alternatív ágakat és vágási sorrendeket.
+Nem csak a következő rész területét, hanem a teljes végső felosztást is
+ellenőrzi. Hibás végső geometria esetén folytatja a keresést. Egy poligon
+belső ágai NEM válnak külön bemeneti elemekké, és nem kapnak külön maradékot.
+
+Változatlan, kötelező szabályok
+------------------------------
+Minden új osztóél egyenes, és a forrásréteg koordinátáiban a megadott
+irányvonallal párhuzamos. Nincs eltérő szögű vágás, lépcsős összekötés,
+mesterséges összekötő sáv vagy irányváltó beállítás. A kezdőoldal preferencia;
+az ágkezelés a másik oldalról is kereshet, de más vágásszöget soha nem használ.
+
+A területmérés kizárólag síkbeli: QgsGeometry.area(), a forrásréteg saját
+koordinátaegységének négyzetében. EOV esetén m², láb alapú rétegen ft².
+A projekt ellipszoidja, területegysége és megjelenítési vetülete ezt nem
+befolyásolja. Nincs más mérési opció. Fok alapú forrást előbb valóban
+exportálni kell megfelelő síkbeli vetületbe; a térkép vetületének átállítása
+nem elegendő. Nagy koordináták esetén a belső számítás átmenetileg eltolt
+origóval dolgozhat: ez nem vetületi átalakítás, nem forgatás és nem egységváltás.
+
+Darabszám módban pontosan N, egyenként összefüggő, egyenlő területű rész a
+cél minden kijelölt forráselemből. Célterület módban a teljes célterületű
+részek mellett legfeljebb egy maradék marad eredetileg összefüggő bemeneti
+poligononként. Az eredetileg különálló szigetek külön maradékot kaphatnak.
+A belső megoldási sorrendtől függetlenül a maradék az adott eredeti komponens
+részei után jelenik meg. Pontosan teljes célterületnél nincs maradékjelölés.
+
+Ellenőrzés és numerikus kezelés
+------------------------------
+Ellenőrzésre kerül a darabszám, minden rész érvényessége, összefüggősége és
+területe, a teljes lefedés, a túlnyúlás, az átfedés, az eredeti külső/belső
+határ és az új osztóélek párhuzamossága. Az egyesített eredmény szigeteinek
+és belső lyukainak száma sem változhat meg.
+
+A relatív részterületi tűrés 1e-7 (= 0,00001%). Apró területeknél korlátozott
+abszolút kerekítési tűrés is érvényesül; a pontos auditértékek az eredményréteg
+Equalyzer egyéni tulajdonságai között találhatók. A tűrés nem jelent engedélyt
+szigetek elhagyására vagy a kért darabszám megváltoztatására.
+
+A közös metszéspontok néhány lebegőpontos egységnyi eltérését a motor közös
+csomópontozással rendezi. Az eredeti forrástöréspontokat védi, a többi pont
+megengedett elmozdulását koordinátaléptékből számított, szigorú numerikus
+korlát fogja meg. Nincs koordinátarácsra kerekítés vagy általános bufferelés.
+Ezután az összes területi, topológiai, határ- és irányellenőrzés újra lefut.
+Az audit a legnagyobb elmozdulást és annak korlátját is rögzíti.
+
+Keresési alaposság és korlátok
+-----------------------------
+Az 1–5 alapossági fokozat a keresési keretet és a vizsgált ágkombinációkat
+növeli, nem a sikeres eredmény elfogadott pontatlanságát. Alapérték: 3.
+Összetett sikertelen esetnél 4 vagy 5 próbálható. A háttérfeladat a
+„Számítás megszakítása” gombbal leállítható.
+
+Ez korlátos keresés, nem minden lehetséges felosztást felsoroló matematikai
+bizonyítás. A keresési keret elfogyása nem bizonyít geometriai lehetetlenséget.
+Egy adott irány, célterület és összefüggőségi elvárás együtt ténylegesen is
+lehet teljesíthetetlen. Nem készül hibás vagy részleges eredmény, és ilyenkor
+sem változik meg a vágásirány. A hibajelzés megkülönbözteti a számítási keret
+elérését a megfelelő felosztás eredménytelen keresésétől.
+
+Továbbra is 2D egyenes szakaszú poligonok kezelhetők. Z/M- vagy íves
+geometriát a plugin nem alakít át csendben. Egy poligonból legfeljebb
+10 000, egy művelettel legfeljebb 50 000 rész készülhet.
+
+Előnézet és kiemelés
+-------------------
+A táblázatban kattintás vagy nyílbillentyűs sorváltás emeli ki a megfelelő
+részt erős sárga körvonallal és kitöltéssel. Nem ugrik el a térképnézet.
+Paraméterváltozáskor, törléskor és bezáráskor a kiemelés is eltűnik.
+A korábbi SVG toolbarikonok megmaradtak. A táblázat Módszer oszlopában a
+helyi ágkezelést használó felosztás „párhuzamos · helyi” jelölést kap.
+Az előnézet és a táblázat az első 1000 részt mutatja, az ellenőrzés és az
+Alkalmazás viszont minden kiszámolt részt kezel.
+
+Tesztek és futtatási környezet
+-----------------------------
+A tests/reports mappában a ténylegesen lefuttatott tesztek naplója található.
+A két QGIS nélküli regressziós csomag ugyanazt a termelési számítási kódot
+használja Shapely/GEOS geometriákkal. A kiemelés és az eredeti mérőadapter
+metódusait helyettesítő QGIS/Qt objektumokkal is ellenőrzik.
+Ez NEM natív QGIS/Qt-, és NEM Windows-futtatási teszt.
+
+A bővített tesztcsaládok között vannak többágú/fésűs, U-, H-alakú, egy- és
+kétlyukú poligonok, többtagú bemenetek, eltérő szögek és koordinátaléptékek,
+maradékkezelés, megszakítás, számítási keret és szándékosan hibás eredmények.
+A kapott irreguláris példa kizárólag regressziós tesztadatként szerepel:
+a számítási kód sem a koordinátáit, sem a darabszámát nem tartalmazza.
+
+Natív QGIS-teszt a QGIS Python-konzoljában:
+
+    from Equalyzer.tests.qgis_smoke_test import run
+    run(iface)
+
+Ez a célgépen még futtatandó. A teszt visszaállítja a mentett plugin- és
+projektbeállításokat; a forrásrétegeket nem írja. A metadata betöltési
+tartománya 3.16–4.99, nem futtatással igazolt általános kompatibilitásígéret.
+
+QGIS nélküli tesztek (csak ezekhez kell Shapely):
+
+    python -m Equalyzer.tests.test_regression
+    python -m Equalyzer.tests.test_branches
+
+A plugin használatához NEM kell külön Shapely-t telepíteni.

@@ -1,0 +1,47 @@
+{
+  "plugin": "Equalyzer",
+  "version": "1.6.0",
+  "base_version": "1.5.1",
+  "tests_run": 253,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "tested_from_extracted_zip": true,
+  "native_QGIS_executed": false,
+  "native_Windows_executed": false,
+  "engine_tests": "Production engine with Shapely/GEOS; no Shapely production dependency",
+  "UI_tests": "Existing production preview/highlight methods with QGIS/Qt doubles",
+  "syntax_python_files": 12,
+  "production_grammar": "Python 3.7 compatible syntax checked",
+  "suites": [
+    {
+      "version": "1.6.0",
+      "tests_run": 127,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 2.87,
+      "python": "3.13.5",
+      "environment": "Linux-6.18.44-x86_64-with-glibc2.41",
+      "engine_backend": "Shapely/GEOS; native planar areas; actual production engine",
+      "UI_tests": "Actual production selection/preview methods with test doubles, NOT native Qt",
+      "backend_tests": "Actual backend initialization/area methods with test doubles, NOT native QGIS",
+      "native_QGIS_executed": false,
+      "native_Windows_executed": false
+    },
+    {
+      "version": "1.6.0",
+      "tests_run": 126,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 11.676,
+      "python": "3.13.5",
+      "environment": "Linux-6.18.44-x86_64-with-glibc2.41",
+      "backend": "Actual production algorithm with Shapely/GEOS test backend",
+      "native_QGIS_executed": false,
+      "native_Windows_executed": false
+    }
+  ],
+  "approved_icons_unchanged": true
+}

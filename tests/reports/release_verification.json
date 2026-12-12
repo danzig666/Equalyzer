@@ -1,47 +1,89 @@
 {
   "plugin": "Equalyzer",
-  "version": "1.6.0",
-  "base_version": "1.5.1",
-  "tests_run": 253,
+  "version": "1.6.1",
+  "base_version": "1.6.0",
+  "release_archive": "Equalyzer_1.6.1.zip",
+  "sha256": "370fe4e0abde1447f356962b75fdd1beb2042bccf2b27c2105be4fe5ddaeb906",
+  "tested_from_extracted_zip": true,
+  "tests_run": 296,
   "failures": 0,
   "errors": 0,
   "skipped": 0,
-  "tested_from_extracted_zip": true,
-  "native_QGIS_executed": false,
-  "native_Windows_executed": false,
-  "engine_tests": "Production engine with Shapely/GEOS; no Shapely production dependency",
-  "UI_tests": "Existing production preview/highlight methods with QGIS/Qt doubles",
-  "syntax_python_files": 12,
-  "production_grammar": "Python 3.7 compatible syntax checked",
+  "production_grammar": "Python 3.7 syntax checked",
+  "native_QGIS_executed": true,
+  "windows_QGIS_desktop_executed": false,
   "suites": [
     {
-      "version": "1.6.0",
+      "version": "1.6.1",
       "tests_run": 127,
       "failures": 0,
       "errors": 0,
       "skipped": 0,
-      "seconds": 2.87,
-      "python": "3.13.5",
-      "environment": "Linux-6.18.44-x86_64-with-glibc2.41",
-      "engine_backend": "Shapely/GEOS; native planar areas; actual production engine",
-      "UI_tests": "Actual production selection/preview methods with test doubles, NOT native Qt",
-      "backend_tests": "Actual backend initialization/area methods with test doubles, NOT native QGIS",
+      "python": "3.12.10",
+      "environment": "Windows",
+      "shapely": "2.2.0",
+      "geos": "3.14.1",
+      "engine_backend": "Shapely/GEOS",
       "native_QGIS_executed": false,
-      "native_Windows_executed": false
+      "tested_from_extracted_zip": true
     },
     {
-      "version": "1.6.0",
+      "version": "1.6.1",
       "tests_run": 126,
       "failures": 0,
       "errors": 0,
       "skipped": 0,
-      "seconds": 11.676,
-      "python": "3.13.5",
-      "environment": "Linux-6.18.44-x86_64-with-glibc2.41",
-      "backend": "Actual production algorithm with Shapely/GEOS test backend",
+      "python": "3.12.10",
+      "environment": "Windows",
+      "shapely": "2.2.0",
+      "geos": "3.14.1",
+      "engine_backend": "Shapely/GEOS",
       "native_QGIS_executed": false,
-      "native_Windows_executed": false
+      "tested_from_extracted_zip": true
+    },
+    {
+      "version": "1.6.1",
+      "tests_run": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "python": "3.12.10",
+      "environment": "Windows",
+      "shapely": "2.2.0",
+      "geos": "3.14.1",
+      "engine_backend": "Shapely/GEOS",
+      "native_QGIS_executed": false,
+      "tested_from_extracted_zip": true
+    },
+    {
+      "tests_run": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "environment": "Debian 13 on WSL",
+      "qgis": "3.40.6",
+      "python": "3.13.5",
+      "gui": "Offscreen Qt with a real QgsMapCanvas and a minimal interface stub"
     }
   ],
-  "approved_icons_unchanged": true
+  "supplementary_checks": {
+    "source_crs_matrix": {
+      "pass_count": 132,
+      "expected_rejections": 14,
+      "parts": 1128,
+      "shared_segments": 1014,
+      "max_relative_area_error": 4.954636096954346e-08,
+      "peak_pairwise_overlap": 0.0
+    },
+    "map_crs_round_trips": 20,
+    "manual_solutions": 18,
+    "translated_utm_cases": 5,
+    "review_replays": 5,
+    "additional_rotation_checks": 120
+  },
+  "benchmark": {
+    "rectangle_2500_cut_evaluations": 2499,
+    "comb_512_sweep_cells": 513,
+    "comb_512_python_peak_mib": 1.42
+  }
 }

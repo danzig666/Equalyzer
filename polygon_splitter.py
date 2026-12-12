@@ -1,4 +1,4 @@
-"""Equalyzer 1.6.0 — QGIS UI, map tools, cancellable tasks and atomic output.
+"""Equalyzer — QGIS UI, map tools, cancellable tasks and atomic output.
 Original plugin author: Abel Koszeghy.
 
 The source layer is never edited. Geometry computation operates on snapshots,
@@ -455,6 +455,10 @@ class SplitPreviewDialog(QDialog):
                     "Mérés: kizárólag síkbeli, a forrásréteg vetületében ({}).\n"
                     "A kijelölés megnyitáskori másolata.").format(
                         len(self.features), total, self.unit, crs_name)
+            if self.source_crs.authid() == "EPSG:3857":
+                text += ("\nFigyelem! A Web Mercator jelentősen torzíthatja a területet. "
+                         "Pontos területi felosztáshoz exportáld a forrásréteget megfelelő "
+                         "helyi vagy területtartó vetületbe.")
             if self.mode == "area":
                 self.value.setSuffix(" " + self.unit)
                 text += "\nCélterületű részek + maradék; különálló poligonoknál külön maradék lehet."

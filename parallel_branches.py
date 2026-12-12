@@ -90,6 +90,10 @@ class _Ring:
         fraction = min(1.0, max(0.0, fraction))
         if source:
             a, b = self.original[edge], self.original[(edge + 1) % len(self.xy)]
+        if fraction == 0.0:
+            return a
+        if fraction == 1.0:
+            return b
         return (a[0] + fraction * (b[0] - a[0]),
                 a[1] + fraction * (b[1] - a[1]))
 
@@ -111,7 +115,9 @@ class _Ring:
                 clean.append(point)
         if clean and clean[-1] != clean[0]:
             clean.append(clean[0])
-        return clean
+        # A sub-ulp event can project back to a point or a line. Do not send
+        # an undersized ring to a backend polygon constructor.
+        return clean if len(clean) >= 4 and len(set(clean)) >= 3 else []
 
 
 @dataclass
@@ -149,9 +155,12 @@ class BranchPartitioner:
         self.max_states = (128, 512, 2048, 8192, 32768)[precision - 1]
         self.max_seconds = (15, 35, 90, 180, 300)[precision - 1]
         self.max_events = (20000, 50000, 150000, 400000, 1000000)[precision - 1]
+        self.max_crossings = self.max_events * 64
+        self.max_cells = self.max_events * 2
         self.start_time = time.monotonic()
         self.stats = dict(states=0, candidates=0, backtracks=0,
-                          event_intervals=0, chord_tests=0, cap_tests=0)
+                          event_intervals=0, chord_tests=0, cap_tests=0,
+                          crossings=0, cells=0, grouped_tests=0)
         self.failed = set()
         self._ticks = 0
 
@@ -281,6 +290,7 @@ class BranchPartitioner:
                 ends.setdefault(high, []).append((r, i))
         events = sorted(set(starts) | set(ends))
         active, chords, previous = set(), [], {}
+        last_cells = {}
         intervals, layers = [], []
         for low, high in zip(events, events[1:]):
             self.e._tick()
@@ -291,17 +301,34 @@ class BranchPartitioner:
             if middle == low or middle == high:
                 # No representable floating point ordinate in this interval.
                 previous = {}
+                last_cells = {}
                 continue
+            self.stats["crossings"] += len(active)
+            if self.stats["crossings"] > self.max_crossings:
+                self._limit()
             crossings = sorted((rings[r].point(i, middle)[0], r, i) for r, i in active)
             if len(crossings) % 2:
                 # Do not invent a branch across numerically inconsistent topology.
                 previous = {}
+                last_cells = {}
                 continue
             intervals.append((low, high))
-            current, cells = {}, []
+            current, cells, row = {}, [], {}
             for left, right in zip(crossings[::2], crossings[1::2]):
                 if left[0] < right[0]:
-                    cells.append(_Cell(low, high, (left[1], left[2]), (right[1], right[2])))
+                    # A distant vertex need not subdivide a continuous span.
+                    # Store each pair of bounding edges only when it begins.
+                    pair = (left[1:], right[1:])
+                    cell = last_cells.get(pair)
+                    if cell is None:
+                        self.stats["cells"] += 1
+                        if self.stats["cells"] > self.max_cells:
+                            self._limit()
+                        cell = _Cell(low, high, *pair)
+                        cells.append(cell)
+                    else:
+                        cell.high = high
+                    row[pair] = cell
                 if left[1] != right[1] or left[0] >= right[0]:
                     continue  # A chord between different rings is not a separator.
                 r = left[1]
@@ -315,6 +342,7 @@ class BranchPartitioner:
                     chords.append(chord)
                 current[key] = chord
             previous = current
+            last_cells = row
             layers.append(cells)
         return rings, chords, intervals, layers
 
@@ -335,7 +363,10 @@ class BranchPartitioner:
                 continue
             hole_adjustment = 0.0
             if has_holes:
-                mask = self.b.from_rings([ring.path(chord.first, chord.second, middle)])
+                path = ring.path(chord.first, chord.second, middle)
+                if not path:
+                    continue
+                mask = self.b.from_rings([path])
                 if not self.b.valid(mask):
                     continue
                 part = self.b.intersection(geometry, mask)
@@ -377,6 +408,8 @@ class BranchPartitioner:
                     continue
                 preferred_side = (increasing != inverted) == self.from_low
                 path = ring.path(chord.first, chord.second, best_y)
+                if not path:
+                    continue
                 anchor_penalty = 0
                 if anchor is not None:
                     anchor_penalty = int(_inside(anchor, path[:-1]) == inverted)
@@ -387,12 +420,13 @@ class BranchPartitioner:
         proposals.sort(key=lambda item: item[0])
         return proposals
 
-    def _finish_candidate(self, geometry, piece, rest_plan, wanted, smallest):
+    def _finish_candidate(self, geometry, piece, rest_plan, wanted, smallest, remaining=None):
         if self.b.empty(piece) or not self.b.single(piece) or not self.b.valid(piece):
             return None
         if abs(self.e._area(piece) - wanted) > self.e._tol(smallest) / 4.0:
             return None
-        remaining = self.b.difference(geometry, piece)
+        if remaining is None:
+            remaining = self.b.difference(geometry, piece)
         if self.b.empty(remaining) or not self.b.valid(remaining):
             return None
         # Normalize polygon collections without filtering any positive-area piece.
@@ -424,7 +458,11 @@ class BranchPartitioner:
             for i, area in enumerate(areas):
                 tail = remainder[0][0] if i == r_index else 0.0
                 n = int(round((area - tail) / unit))
-                if n < 0 or n == 0 and i != r_index or abs(area - tail - n * unit) > self.e._tol(smallest):
+                if n < 0 or (n == 0 and i != r_index):
+                    break
+                if n and abs((area - tail) / n - unit) > self.e._tol(unit):
+                    break
+                if not n and abs(area - tail) > self.e._tol(tail):
                     break
                 counts.append(n)
             if len(counts) != len(components) or sum(counts) != len(full):
@@ -433,6 +471,11 @@ class BranchPartitioner:
             for i, (component, n) in enumerate(zip(components, counts)):
                 plan = full[start:start + n]
                 start += n
+                # Balance accumulated roundoff across this island only. Final
+                # acceptance always uses the unchanged nominal per-part target.
+                tail = remainder[0][0] if i == r_index else 0.0
+                if n and abs(areas[i] - tail - n * unit) > self.e._tol(smallest):
+                    plan = _Span((((areas[i] - tail) / n, False),) * n)
                 if i == r_index:
                     plan = _Span(tuple(plan) + tuple(remainder))
                 if not plan or abs(self.e._area(component) - math.fsum(s[0] for s in plan)) > self.e._tol(smallest):
@@ -442,10 +485,48 @@ class BranchPartitioner:
                 return jobs
         return None
 
+    def _middle_band(self, geometry, axis, specs, width, smallest):
+        """Try two full cuts enclosing one full piece in each side corridor.
+
+        For a cycle, peeling one arm at a time can leave a microscopic sliver
+        along the other arm. Construct both caps and all arms by complementary
+        splits. An unsuitable band simply falls through to the local search.
+        """
+        first = (len(specs) - width) // 2
+        if first < 1:
+            return
+        end = first + width
+        before, band, after = specs[:first], specs[first:end], specs[end:]
+        a, b, c = (math.fsum(item[0] for item in group) for group in (before, band, after))
+        outer = self.e._find_cut(geometry, a, b + c, axis, self.from_low, smallest)
+        if outer is None:
+            return
+        cap, rest = outer
+        next_axis = self.e._axis(rest, self.e._preferred)
+        inner = self.e._find_cut(rest, b, c, next_axis, self.from_low, smallest,
+                                 allow_multi_first=True)
+        if inner is None:
+            return
+        middle, tail = inner
+        arms = self.b.components(middle)
+        if len(arms) != width:
+            return
+        for arm, spec in zip(arms, band):
+            self.e._tick()
+            if not self.b.valid(arm) or abs(self.e._area(arm) - spec[0]) > self.e._tol(spec[0]):
+                return
+        jobs = [(arm, band[i:i+1]) for i, arm in enumerate(arms) if i]
+        jobs.extend(((cap, before), (tail, after)))
+        yield arms[0], band[0], jobs
+
     def _candidates(self, geometry, specs):
         axis = self.e._axis(geometry, self.e._preferred)
-        rings, chords, intervals, layers = self._events_and_chords(geometry, axis)
         smallest = min(s[0] for s in specs)
+        ring_count = len(self.b.rings(geometry))
+        if ring_count > 1:
+            for width in sorted({2, ring_count}):
+                yield from self._middle_band(geometry, axis, specs, width, smallest)
+        rings, chords, intervals, layers = self._events_and_chords(geometry, axis)
         seen = set()
         choices = [0]
         if specs[-1][1] and len(specs) > 1:
@@ -513,32 +594,38 @@ class BranchPartitioner:
         for choice in choices:
             spec = specs[choice]
             rest = specs[1:] if choice == 0 else specs[:-1]
-            for piece in self._cap_candidates(geometry, axis, intervals, spec[0], smallest):
+            for piece, complement in self._cap_candidates(geometry, axis, intervals, rings, layers,
+                                                         spec[0], smallest):
                 key = self.b.wkb(piece)
                 if key in seen:
                     continue
                 seen.add(key)
-                jobs = self._finish_candidate(geometry, piece, rest, spec[0], smallest)
+                jobs = self._finish_candidate(geometry, piece, rest, spec[0], smallest, complement)
                 if jobs is not None:
                     yield piece, spec, jobs
 
     def _corridor_masks(self, geometry, axis, rings, layers, wanted, smallest, specs, cycles_only=False):
         """Continuous Reeb-edge corridors; no internal slab edges in output."""
-        flat, row_ids = [], []
+        flat, starts, ends = [], {}, {}
         for layer in layers:
-            ids = list(range(len(flat), len(flat) + len(layer)))
-            flat.extend(layer)
-            row_ids.append(ids)
+            for cell in layer:
+                index = len(flat)
+                starts.setdefault(cell.low, []).append(index)
+                ends.setdefault(cell.high, []).append(index)
+                flat.append(cell)
         previous, following = [[] for _ in flat], [[] for _ in flat]
 
         def x_at(cell, side, y):
             r, edge = getattr(cell, side)
             return rings[r].point(edge, y)[0]
 
-        for lower_ids, upper_ids in zip(row_ids, row_ids[1:]):
-            if not lower_ids or not upper_ids or flat[lower_ids[0]].high != flat[upper_ids[0]].low:
+        # Compare only cells which actually end or begin at this ordinate.
+        for y, lower_ids in ends.items():
+            upper_ids = starts.get(y)
+            if not upper_ids:
                 continue
-            y = flat[lower_ids[0]].high
+            lower_ids.sort(key=lambda i: x_at(flat[i], "left", y))
+            upper_ids.sort(key=lambda i: x_at(flat[i], "left", y))
             i = j = 0
             while i < len(lower_ids) and j < len(upper_ids):
                 self.e._tick()
@@ -676,14 +763,117 @@ class BranchPartitioner:
                         clean.append(point)
                 if clean and clean[-1] != clean[0]:
                     clean.append(clean[0])
-                if len(clean) >= 4:
+                if len(clean) >= 4 and len(set(clean)) >= 3:
                     yield self.b.from_rings([clean])
 
-    def _cap_candidates(self, geometry, axis, intervals, wanted, smallest):
+    def _grouped_caps(self, geometry, axis, rings, live, low, high, at_middle,
+                      wanted, smallest, sample, match):
+        """Find cuts consisting of several contacts between the same two caps.
+
+        A full sweep line can also cross unrelated hooks. Removing just one
+        adjacency in the graph below leaves those hooks on their original side.
+        No connector edge is constructed: only the selected spans are cut.
+        """
+        below, above = (self.b.components(g) for g in at_middle)
+        if len(below) < 2 or len(above) < 2:
+            return  # A single connected cap is covered by the ordinary search.
+        nodes = below + above
+        middle = low + (high - low) / 2.0
+        neighbors = [set() for _ in nodes]
+        contacts = {}
+
+        def x_at(edge, y):
+            return rings[edge[0]].point(edge[1], y)[0]
+
+        def locate(cell, y, parts):
+            x = (x_at(cell.left, y) + x_at(cell.right, y)) / 2.0
+            point = axis.point(x, y)
+            for i, part in enumerate(parts):
+                self.e._tick()
+                if self.b.contains_point(part, point):
+                    return i
+            return None
+
+        # Probe strictly inside each half of this vertex-event interval.
+        for cell in live:
+            i = locate(cell, low + (middle - low) / 2.0, below)
+            j = locate(cell, middle + (high - middle) / 2.0, above)
+            if i is None or j is None:
+                return
+            j += len(below)
+            neighbors[i].add(j)
+            neighbors[j].add(i)
+            contacts.setdefault((i, j), []).append(cell)
+
+        total = self.e._area(geometry)
+        for (i, j), spans in contacts.items():
+            if len(spans) < 2:
+                continue
+            self.stats["grouped_tests"] += 1
+            reached, stack = {i}, [i]
+            while stack:
+                self.e._tick()
+                u = stack.pop()
+                for v in neighbors[u]:
+                    if v not in reached and (u, v) != (i, j):
+                        reached.add(v)
+                        stack.append(v)
+            if j in reached:
+                continue  # Other contacts still connect both sides.
+            base = math.fsum(self.e._area(nodes[k]) for k in sorted(reached))
+
+            def width(y):
+                return math.fsum(x_at(s.right, y) - x_at(s.left, y) for s in spans)
+
+            # Only these contacts transfer area across the chosen boundary.
+            # Their total width varies linearly between consecutive events.
+            w0, w1 = width(low), width(high)
+            slope = (w1 - w0) / (high - low)
+            wm = width(middle)
+
+            def area(y):
+                delta = y - middle
+                return base + delta * (wm + slope * delta / 2.0)
+
+            tol = self.e._tol(smallest) / 16.0
+            for invert in (not self.from_low, self.from_low):
+                target = total - wanted if invert else wanted
+                if not area(low) - tol <= target <= area(high) + tol:
+                    continue
+                lo, hi = low, high
+                for _ in range(64):
+                    self.e._tick()
+                    y = lo + (hi - lo) / 2.0
+                    error = area(y) - target
+                    if abs(error) <= tol or y in (lo, hi):
+                        break
+                    if error < 0:
+                        lo = y
+                    else:
+                        hi = y
+                moved = None if y == middle else [self.b.components(g) for g in sample(y)]
+                selected, others = [], []
+                for k, node in enumerate(nodes):
+                    part = node if moved is None else match(moved[int(k >= len(below))], node)
+                    if part is None:
+                        break
+                    (selected if (k in reached) != invert else others).append(part)
+                else:
+                    if selected and others:
+                        # Reuse both sides of the very same split. A second
+                        # difference along a rotated edge can invent slivers.
+                        yield self.b.union(selected), self.b.union(others)
+
+    def _cap_candidates(self, geometry, axis, intervals, rings, layers, wanted, smallest):
         coords = [axis.project(p) for p in self.b.vertices(geometry)]
         xs, ys = zip(*coords)
         bounds = min(xs), min(ys), max(xs), max(ys)
         ordered = intervals if self.from_low else list(reversed(intervals))
+        starts = {}
+        for layer in layers:
+            for cell in layer:
+                starts.setdefault(cell.low if self.from_low else cell.high, []).append(cell)
+        live = []
 
         def sample(y):
             self.e._tick()
@@ -701,12 +891,17 @@ class BranchPartitioner:
 
         for lower, upper in ordered:
             self.e._tick()
+            live = [c for c in live if c.low <= lower and c.high >= upper]
+            live.extend(starts.get(lower if self.from_low else upper, ()))
             self.stats["cap_tests"] += 1
             middle = lower + (upper - lower) / 2.0
             quarter = (upper - lower) / 4.0
             if middle - quarter <= lower or middle + quarter >= upper:
                 continue
             at_middle = sample(middle)
+            if len(live) >= 4:
+                yield from self._grouped_caps(geometry, axis, rings, live, lower, upper,
+                                              at_middle, wanted, smallest, sample, match)
             at_low = sample(middle - quarter)
             at_high = sample(middle + quarter)
             for from_low in (self.from_low, not self.from_low):
@@ -746,7 +941,7 @@ class BranchPartitioner:
                         continue
                     error = abs(self.e._area(candidate) - wanted)
                     if error <= self.e._tol(smallest) / 8.0:
-                        yield candidate
+                        yield candidate, None
                         continue
                     # Numerical interpolation may be less accurate on large
                     # coordinates: refine only this genuinely bracketed branch.
@@ -769,4 +964,4 @@ class BranchPartitioner:
                         else:
                             hi = y
                     if error_best <= self.e._tol(smallest) / 8.0:
-                        yield best
+                        yield best, None

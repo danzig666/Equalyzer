@@ -26,7 +26,8 @@ from qgis.core import (Qgis, QgsApplication, QgsProject, QgsGeometry, QgsFields,
                        QgsCoordinateReferenceSystem, QgsCoordinateTransform,
                        QgsFeature, QgsVectorLayer, QgsSnappingConfig, QgsRectangle,
                        QgsUnitTypes, QgsPointXY)
-from ..split_engine import VERSION, SplitEngine, SplitOptions, InputFeature, SplitError
+from ..split_engine import VERSION, SplitEngine, SplitOptions, InputFeature, SplitError, area_tolerance
+from ..parallel_branches import BranchSearchLimit
 from ..qgis_backend import QgisBackend, qgis_enum
 from ..polygon_splitter import (PolygonSplitter, SplitPreviewDialog, CaptureTool,
                                 SplitTask, build_output_layer, _new_field, qt_enum)
@@ -53,6 +54,40 @@ def split(wkt=RECT, mode="count", value=3, angle=0, crs=None, attributes=()):
 
 
 class QgisTests(unittest.TestCase):
+    def test_native_synthetic_projected_cases(self):
+        path = Path(__file__).parent / "data" / "crs_cases.json"
+        fixtures = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(len(fixtures), 144)
+        for case in fixtures:
+            epsg = case["epsg"]
+            b = backend(QgsCoordinateReferenceSystem("EPSG:{}".format(epsg)))
+            source = QgsGeometry.fromWkt(case["wkt"])
+            options = SplitOptions(case["mode"], case["value"], case["direction"],
+                                   repair_invalid=False)
+            shifts = (0, .001, .01, .1, 1, 10) if (epsg, case["id"]) == (32634, "D05") else (0,)
+            for dx in shifts:
+                with self.subTest(epsg=epsg, case=case["id"], shift=dx):
+                    g = b.translated(source, dx, 0) if dx else source
+                    engine = SplitEngine(b, options)
+                    if case["count"] == 0:
+                        with self.assertRaises(SplitError) as caught:
+                            engine.compute([InputFeature(1, g)])
+                        self.assertNotIsInstance(caught.exception.__cause__, BranchSearchLimit)
+                        continue
+                    result = engine.compute([InputFeature(1, g)])
+                    self.assertEqual(len(result.parts), case["count"])
+                    self.assertEqual(sum(p.is_remainder for p in result.parts), case["remainders"])
+                    nominal = (case["value"] if case["mode"] == "area"
+                               else b.area(g) / case["count"])
+                    for part in result.parts:
+                        if not part.is_remainder:
+                            self.assertAlmostEqual(part.target_area, nominal,
+                                                   delta=area_tolerance(nominal, b.area_floor))
+                            self.assertLessEqual(abs(b.area(part.geometry) - nominal),
+                                                 area_tolerance(nominal, b.area_floor))
+                    self.assertTrue(result.audits[0]["parallel_edges_verified"])
+                    self.assertTrue(result.audits[0]["source_boundary_verified"])
+
     def test_native_count(self):
         r, b, _ = split()
         self.assertEqual(len(r.parts),3)
@@ -214,8 +249,9 @@ class QgisTests(unittest.TestCase):
             SplitOptions("count",3,((0,0),(1,0)),allow_fallback=True)
 
     def test_native_geographic_planar_rejected(self):
-        with self.assertRaises(SplitError):
-            backend(QgsCoordinateReferenceSystem("EPSG:4326"))
+        for epsg in (4326, 4258):
+            with self.subTest(epsg=epsg), self.assertRaises(SplitError):
+                backend(QgsCoordinateReferenceSystem("EPSG:{}".format(epsg)))
 
     def test_native_Z_rejected(self):
         with self.assertRaises(SplitError):

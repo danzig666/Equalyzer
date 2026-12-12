@@ -1,13 +1,14 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "tests_run": 126,
   "failures": 0,
   "errors": 0,
   "skipped": 0,
-  "seconds": 11.676,
-  "python": "3.13.5",
-  "environment": "Linux-6.18.44-x86_64-with-glibc2.41",
-  "backend": "Actual production algorithm with Shapely/GEOS test backend",
+  "python": "3.12.10",
+  "environment": "Windows",
+  "shapely": "2.2.0",
+  "geos": "3.14.1",
+  "engine_backend": "Shapely/GEOS",
   "native_QGIS_executed": false,
-  "native_Windows_executed": false
+  "tested_from_extracted_zip": true
 }

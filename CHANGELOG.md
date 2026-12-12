@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2
+
+- Turn off the experimental flag in the QGIS plugin metadata.
+- Update the English and Hungarian installation guides for version 1.6.2.
+
 ## 1.6.1
 
 - Validate full parts against the requested area and report the measured error. Share tiny rounding differences across the full parts.

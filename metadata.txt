@@ -3,7 +3,7 @@ name=Equalyzer - Split Polygons into Equal Areas or Parts
 qgisMinimumVersion=3.16
 qgisMaximumVersion=4.99
 description=Branch-aware planar polygon splitting with strictly parallel straight cuts and clickable preview highlighting
-version=1.6.1
+version=1.6.2
 author=Abel Koszeghy
 email=abelke@gmail.com
 
@@ -13,7 +13,9 @@ homepage=https://github.com/danzig666/Equalyzer
 tracker=https://github.com/danzig666/Equalyzer/issues
 repository=https://github.com/danzig666/Equalyzer
 
-changelog = 1.6.1
+changelog = 1.6.2
+  - Turn off the experimental flag in the QGIS plugin metadata.
+  1.6.1
   - Audit the requested area and handle rounding and single-target remainders consistently.
   - Apply tolerance per piece when dividing separate islands.
   - Group local cuts around holes and handle rotated corridors and collapsed rings.
@@ -83,7 +85,7 @@ hasProcessingProvider=no
 tags=python,split,polygon,divide
 
 icon=icon_area.png
-experimental=True
+experimental=False
 
 deprecated=False
 

@@ -1,0 +1,17 @@
+test_adjusted_target_cannot_hide_excess (Equalyzer.tests.test_precision.PrecisionTests.test_adjusted_target_cannot_hide_excess) ... ok
+test_audit_measures_geometry_instead_of_trusting_cached_values (Equalyzer.tests.test_precision.PrecisionTests.test_audit_measures_geometry_instead_of_trusting_cached_values) ... ok
+test_collapsed_event_does_not_create_a_ring (Equalyzer.tests.test_precision.PrecisionTests.test_collapsed_event_does_not_create_a_ring) ... ok
+test_constant_width_uses_one_trial_per_cut (Equalyzer.tests.test_precision.PrecisionTests.test_constant_width_uses_one_trial_per_cut) ... ok
+test_grouped_contact_away_from_midpoint_and_reverse_preference (Equalyzer.tests.test_precision.PrecisionTests.test_grouped_contact_away_from_midpoint_and_reverse_preference) ... ok
+test_hooks_stay_attached_in_both_modes_at_every_search_level (Equalyzer.tests.test_precision.PrecisionTests.test_hooks_stay_attached_in_both_modes_at_every_search_level) ... ok
+test_island_budget_scales_per_part (Equalyzer.tests.test_precision.PrecisionTests.test_island_budget_scales_per_part) ... ok
+test_one_target_roundoff_and_real_shortfall (Equalyzer.tests.test_precision.PrecisionTests.test_one_target_roundoff_and_real_shortfall) ... ok
+test_residual_islands_share_error_and_keep_the_remainder (Equalyzer.tests.test_precision.PrecisionTests.test_residual_islands_share_error_and_keep_the_remainder) ... ok
+test_rounding_dust_is_shared_without_redefining_the_request (Equalyzer.tests.test_precision.PrecisionTests.test_rounding_dust_is_shared_without_redefining_the_request) ... ok
+test_sweep_storage_tracks_changed_edges (Equalyzer.tests.test_precision.PrecisionTests.test_sweep_storage_tracks_changed_edges) ... ok
+test_translated_rotated_hole_keeps_all_ten_pieces (Equalyzer.tests.test_precision.PrecisionTests.test_translated_rotated_hole_keeps_all_ten_pieces) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.535s
+
+OK

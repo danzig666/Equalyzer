@@ -1,11 +1,12 @@
-Equalyzer 1.6.0 – helyi, párhuzamos poligonfelosztás
+Equalyzer 1.6.1 – helyi, párhuzamos poligonfelosztás
 ==================================================
-Kísérleti kiadás. Az 1.5.1 működésének bővítése; natív QGIS/Windows-futtatási
-ellenőrzés a csomag készítési környezetében nem történt.
+Kísérleti kiadás. A tesztek natív QGIS 3.40.6 alatt (Debian, WSL) és
+Windows alatt Shapely használatával futottak. A Windows asztali QGIS
+alkalmazásban történő ellenőrzés még hátravan.
 
 Telepítés és használat
 ---------------------
-QGIS bővítménykezelő → Telepítés ZIP-ből → Equalyzer_1.6.0.zip.
+QGIS bővítménykezelő → Telepítés ZIP-ből → Equalyzer_1.6.1.zip.
 Nem kell előre kicsomagolni. Frissítés után indítsd újra a QGIS-t, hogy a
 korábbi Python-modulok helyett biztosan az új változat töltődjön be.
 A csomag egyetlen Equalyzer pluginmappát tartalmaz.
@@ -16,6 +17,16 @@ kijelölése nem kötelező. Előnézet után a táblázat egy sorára kattintva
 megfelelő rész kiemelést kap. Az Alkalmazás az ellenőrzött geometriákat
 új, ideiglenes rétegbe írja; megtartásához mentsd például GeoPackage-be.
 Az eredeti réteg geometriája és attribútumai nem változnak.
+
+Mi új az 1.6.1-ben?
+-------------------
+- A teljes részek területét az eredetileg kért értékhez ellenőrzi a program.
+- Az egy célterületnyi poligon kerekítési eltérés miatt nem lesz maradék.
+- Többtagú elemeknél a tűrés részenként érvényesül.
+- Lyukak két oldalán egyszerre is lehet vágni a többi ág leválasztása nélkül.
+- A motor az elforgatott lyukakat stabilabban kezeli, az összeesett gyűrűket kihagyja.
+- A szabályos alakzatokhoz kevesebb próbavágás, a fésűalakzatokhoz kevesebb memória kell.
+- Web Mercator (EPSG:3857) forrásrétegnél a program figyelmeztet a területtorzításra.
 
 Mi új az 1.6.0-ban?
 ------------------
@@ -111,7 +122,7 @@ A tests/reports mappában a ténylegesen lefuttatott tesztek naplója találhat�
 A két QGIS nélküli regressziós csomag ugyanazt a termelési számítási kódot
 használja Shapely/GEOS geometriákkal. A kiemelés és az eredeti mérőadapter
 metódusait helyettesítő QGIS/Qt objektumokkal is ellenőrzik.
-Ez NEM natív QGIS/Qt-, és NEM Windows-futtatási teszt.
+A különálló natív QGIS-tesztek a valódi geometriai műveleteket is ellenőrzik.
 
 A bővített tesztcsaládok között vannak többágú/fésűs, U-, H-alakú, egy- és
 kétlyukú poligonok, többtagú bemenetek, eltérő szögek és koordinátaléptékek,
@@ -124,7 +135,7 @@ Natív QGIS-teszt a QGIS Python-konzoljában:
     from Equalyzer.tests.qgis_smoke_test import run
     run(iface)
 
-Ez a célgépen még futtatandó. A teszt visszaállítja a mentett plugin- és
+A teszt visszaállítja a mentett plugin- és
 projektbeállításokat; a forrásrétegeket nem írja. A metadata betöltési
 tartománya 3.16–4.99, nem futtatással igazolt általános kompatibilitásígéret.
 
@@ -132,5 +143,6 @@ QGIS nélküli tesztek (csak ezekhez kell Shapely):
 
     python -m Equalyzer.tests.test_regression
     python -m Equalyzer.tests.test_branches
+    python -m Equalyzer.tests.test_precision
 
 A plugin használatához NEM kell külön Shapely-t telepíteni.

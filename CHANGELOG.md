@@ -1,0 +1,18 @@
+# Changelog
+
+## 1.6.1
+
+- Validate full parts against the requested area and report the measured error. Share tiny rounding differences across the full parts.
+- Keep a complete single target from being marked as a remainder due to floating-point rounding.
+- Apply the tolerance per part when allocating a multipart feature across separate islands.
+- Cut both sides of a hole together while leaving unrelated branches attached.
+- Handle rotated holes more reliably with paired cuts and skip collapsed candidate rings.
+- Reuse continuous spans in the branch sweep and bound both stored cells and crossing work.
+- Try the requested area fraction first to reduce geometry operations on regular parcels.
+- Warn when the source layer uses Web Mercator, which can distort planar areas.
+- Add regression coverage across six projected CRSs, two geographic source controls and millimetre-scale position changes.
+
+## 1.6.0
+
+- Added local parallel cuts, branch search and checks for shared edges and unchanged boundaries.
+- Retained preview row highlighting and kept measurement in planar source-layer units.

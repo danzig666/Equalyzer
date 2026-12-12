@@ -3,7 +3,7 @@ name=Equalyzer - Split Polygons into Equal Areas or Parts
 qgisMinimumVersion=3.16
 qgisMaximumVersion=4.99
 description=Branch-aware planar polygon splitting with strictly parallel straight cuts and clickable preview highlighting
-version=1.6.0
+version=1.6.1
 author=Abel Koszeghy
 email=abelke@gmail.com
 
@@ -13,7 +13,13 @@ homepage=https://github.com/danzig666/Equalyzer
 tracker=https://github.com/danzig666/Equalyzer/issues
 repository=https://github.com/danzig666/Equalyzer
 
-changelog = 1.6.0 Added event-based local parallel cuts, monotone branch corridors and hole-cycle handling; bounded cancellable backtracking with final coverage validation. Preserves fixed planar source-CRS measurement, fixed cut direction, target/remainder semantics and table highlighting. Added independent boundary/direction audits, numerically conformed shared nodes and extended regression/native tests.
+changelog = 1.6.1
+  - Audit the requested area and handle rounding and single-target remainders consistently.
+  - Apply tolerance per piece when dividing separate islands.
+  - Group local cuts around holes and handle rotated corridors and collapsed rings.
+  - Reduce cut trials on regular parcels and limit branch sweep memory.
+  - Warn about Web Mercator source areas and add projected CRS regression cases.
+  1.6.0 Added event-based local parallel cuts, monotone branch corridors and hole-cycle handling; bounded cancellable backtracking with final coverage validation. Preserves fixed planar source-CRS measurement, fixed cut direction, target/remainder semantics and table highlighting. Added independent boundary/direction audits, numerically conformed shared nodes and extended regression/native tests.
   1.5.1 Fixed measurement to planar source-CRS coordinate units squared; removed ellipsoidal/project measurement choice and all alternate-angle code. Added row-selection map highlighting with cleanup and CRS-aware redraw. Includes updated regression and native smoke tests.
   1.5.0 Reworked validated split engine, explicit adaptive-cut option, target-area remainder handling, preserved source attributes, cancellable tasks, and clearer SVG toolbar icons. Experimental release; native QGIS integration has not been runtime-verified in the preparation environment.
   1.4.5 Added strict straight-cut splitting as the primary path for area and count modes, preserving original polygon boundaries except at real cut intersections. Falls back to the connected splitter when strict cuts cannot keep connected single-polygon parts, and now reports fallback use in Preview, Apply, and the QGIS message log. Updated splitGeometry calls for QGIS 3/4 compatibility.

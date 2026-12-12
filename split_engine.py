@@ -1,4 +1,4 @@
-"""Equalyzer 1.6.0: validated, parallel-only planar polygon partitioning.
+"""Equalyzer: validated, parallel-only planar polygon partitioning.
 
 This module deliberately has no Qt/QGIS imports. Production uses QgisBackend;
 regression tests can run the *same algorithm* against a GEOS test backend.
@@ -18,7 +18,7 @@ from typing import Any, Callable, List, Optional, Tuple
 import math
 import time
 
-VERSION = "1.6.0"
+VERSION = "1.6.1"
 MAX_PARTS = 10000
 MAX_TOTAL_PARTS = 50000
 RELATIVE_AREA_TOLERANCE = 1e-7
@@ -106,17 +106,17 @@ def area_tolerance(target, absolute_floor=1e-7):
 
 
 def target_areas(total, target, absolute_floor=1e-7):
-    """Full target areas plus remainder; only rounding-level dust is absorbed."""
+    """Working cut areas. Full parts are audited against the original request."""
     if not (math.isfinite(total) and math.isfinite(target)) or total <= 0 or target <= 0:
         raise SplitError("A teljes területnek és a célterületnek pozitív, véges számnak kell lennie.")
+    tol = area_tolerance(target, absolute_floor)
     if target >= total:
-        return [(total, target > total)]
+        return [(total, target - total > tol)]
     ratio = total / target
     if not math.isfinite(ratio) or ratio > MAX_PARTS + 1:
         raise SplitError("A célterület túl kicsi: legfeljebb 10 000 rész készíthető egy poligonból.")
     full = int(math.floor(ratio))
     remainder = total - full * target
-    tol = area_tolerance(target, absolute_floor)
     if target - remainder <= tol and full + 1 <= MAX_PARTS:
         # E.g. floating-point representation of 0.3 / 0.1.
         full += 1
@@ -128,8 +128,8 @@ def target_areas(total, target, absolute_floor=1e-7):
     if remainder > tol:
         targets.append((remainder, True))
     elif targets and remainder:
-        # Keep every bit of area. This adjustment is at most the stated tolerance.
-        targets[-1] = (target + remainder, False)
+        # Share the discrepancy, leaving headroom for roundoff on every cut.
+        targets = [(total / full, False)] * full
     return targets
 
 
@@ -237,23 +237,25 @@ class SplitEngine:
         return footprint, components, from_low
 
     def _component_targets(self, components):
+        """Return the nominal full area and a separate working plan per island."""
         areas = [self._area(g) for g in components]
         if self.o.mode == "area":
-            return [target_areas(a, float(self.o.value), self._floor) for a in areas]
+            target = float(self.o.value)
+            return target, [target_areas(a, target, self._floor) for a in areas]
         count = int(self.o.value)
         total = math.fsum(areas)
         target = total / count
         if len(components) == 1:
-            return [[(target, False)] * count]
+            return target, [[(target, False)] * count]
         allocations = [int(round(a / target)) for a in areas]
         if (sum(allocations) != count or any(n < 1 for n in allocations) or
-                any(abs(a - n * target) > self._tol(target) for a, n in zip(areas, allocations))):
+                any(abs(a / n - target) > self._tol(target) for a, n in zip(areas, allocations))):
             raise SplitError(
                 "A többtagú elem {} különálló poligonja nem osztható {} összefüggő, egyenlő "
                 "területű részre: az egyes szigetek területe nem a kívánt részterület egész "
                 "számú többszöröse. Válassz más darabszámot, vagy bontsd a forrást külön elemekre."
                 .format(len(components), count))
-        return [[(target, False)] * n for n in allocations]
+        return target, [[(area / n, False)] * n for area, n in zip(areas, allocations)]
 
     def compute(self, features):
         start_time = time.monotonic()
@@ -267,15 +269,15 @@ class SplitEngine:
         for feature in features:
             try:
                 source, components, from_low = self._prepare(feature, result.warnings)
-                targets = self._component_targets(components)
+                nominal, targets = self._component_targets(components)
             except SplitError as exc:
                 raise SplitError("Elem {}: {}".format(feature.source_id, exc)) from exc
             self._expected += sum(len(t) for t in targets)
             if self._expected > MAX_TOTAL_PARTS:
                 raise SplitError("Egy művelettel legfeljebb 50 000 eredményrész készíthető.")
-            plans.append((feature, source, components, targets, from_low))
+            plans.append((feature, source, components, nominal, targets, from_low))
         self._search_limit = max(2000, self._expected * (16 + self.o.precision * 8))
-        for source_index, (feature, source, components, targets, from_low) in enumerate(plans):
+        for source_index, (feature, source, components, nominal, targets, from_low) in enumerate(plans):
             source_parts = []
             try:
                 for component_idx, (component, specs) in enumerate(zip(components, targets), 1):
@@ -308,10 +310,10 @@ class SplitEngine:
                                     stable, _ = conform_partition(self.b, component, restored,
                                                                  (axis.ux, axis.uy), self._tick)
                                     trial = [Part(feature.source_id, source_index, component_idx,
-                                                  i + 1, g, self._area(g), spec[0], spec[1],
+                                                  i + 1, g, self._area(g), spec[0] if spec[1] else nominal, spec[1],
                                                   "parallel_local", feature.attributes)
                                              for i, (g, (_, spec)) in enumerate(zip(stable, candidate))]
-                                    self.validate_partition(component, trial, len(specs))
+                                    self.validate_partition(component, trial, len(specs), nominal)
                                 local_pieces = BranchPartitioner(self, from_low).solve(
                                     working, specs, check_local_solution)
                             pieces = [(self.b.translated(g, cx, cy), spec) for g, spec in local_pieces]
@@ -319,7 +321,8 @@ class SplitEngine:
                             self.o = original_options
                         self.branch_components += 1
                     for piece, spec in pieces:
-                        target, remainder = spec
+                        working_area, remainder = spec
+                        target = working_area if remainder else nominal
                         area = self._area(piece)
                         method = ("unchanged" if len(specs) == 1 else
                                   "parallel_local" if local else "parallel")
@@ -339,7 +342,7 @@ class SplitEngine:
                     source_parts = [replace(p, geometry=g, area=self._area(g))
                                     for p, g in zip(source_parts, conformed)]
                 try:
-                    audit = self.validate_partition(source, source_parts, expected_count)
+                    audit = self.validate_partition(source, source_parts, expected_count, nominal)
                 except BoundaryAuditError:
                     # Overlay roundoff may leave differently noded copies of a
                     # shared cut. Original vertices are protected, new nodes can
@@ -352,7 +355,7 @@ class SplitEngine:
                         (axis.ux, axis.uy), self._tick)
                     source_parts = [replace(p, geometry=g, area=self._area(g))
                                     for p, g in zip(source_parts, conformed)]
-                    audit = self.validate_partition(source, source_parts, expected_count)
+                    audit = self.validate_partition(source, source_parts, expected_count, nominal)
                 audit.update(node_audit)
                 audit["source_id"] = feature.source_id
                 audit["input_components"] = len(components)
@@ -422,7 +425,8 @@ class SplitEngine:
         return (self._partition(first, left_specs, from_low, depth + 1) +
                 self._partition(second, right_specs, from_low, depth + 1))
 
-    def _find_cut(self, geom, wanted, other_wanted, axis, from_low, smallest):
+    def _find_cut(self, geom, wanted, other_wanted, axis, from_low, smallest,
+                  allow_multi_first=False):
         self.searches += 1
         coordinates = [axis.project(p) for p in self.b.vertices(geom)]
         if not coordinates:
@@ -437,9 +441,14 @@ class SplitEngine:
         best = None
         best_error = float("inf")
         last_mid = None
-        for _ in range(64 + self.o.precision * 4):
+        # Exact for constant cross-section. Otherwise the trial tightens the
+        # bisection bracket, with the same connectivity and area checks.
+        fraction = (wanted if from_low else other_wanted) / (wanted + other_wanted)
+        for step in range(64 + self.o.precision * 4):
             self._tick()
-            mid = low + (high - low) / 2.0
+            mid = low + (high - low) * (fraction if step == 0 else 0.5)
+            if step == 0 and not low < mid < high:
+                continue
             if mid == last_mid or mid == low or mid == high:
                 break
             last_mid = mid
@@ -449,7 +458,7 @@ class SplitEngine:
             area = self._area(first) if not self.b.empty(first) else 0.0
             error = abs(area - wanted)
             if error < best_error and not self.b.empty(first) and not self.b.empty(second):
-                if self.b.single(first) and self.b.single(second):
+                if (allow_multi_first or self.b.single(first)) and self.b.single(second):
                     second_area = self._area(second)
                     if abs(second_area - other_wanted) <= self._tol(smallest):
                         best = (first, second)
@@ -464,22 +473,34 @@ class SplitEngine:
             return None
         return best
 
-    def validate_partition(self, source, parts, expected_count):
+    def validate_partition(self, source, parts, expected_count, nominal=None):
         """Independent postcondition checks; no 'best effort' success path."""
         self._tick()
         if len(parts) != expected_count:
             raise SplitError("Hibás eredménydarabszám: {} helyett {}.".format(expected_count, len(parts)))
         if not parts:
             raise SplitError("Üres eredmény.")
+        if nominal is None:
+            nominal = (float(self.o.value) if self.o.mode == "area" else
+                       self._area(source) / int(self.o.value))
+        measured, errors, relative = [], [], []
         for index, part in enumerate(parts, 1):
             self._tick()
             if self.b.empty(part.geometry) or not self.b.valid(part.geometry) or not self.b.single(part.geometry):
                 raise SplitError("A(z) {}. eredményrész nem érvényes, összefüggő poligon.".format(index))
             actual = self._area(part.geometry)
-            if actual <= 0 or abs(actual - part.target_area) > self._tol(part.target_area):
+            target = part.target_area if part.is_remainder else nominal
+            if (not math.isfinite(target) or target <= 0 or
+                    (part.is_remainder and self.o.mode != "area") or
+                    abs(part.target_area - target) > self._tol(target)):
+                raise SplitError("Hibás célterület vagy maradékjelölés.")
+            if actual <= 0 or abs(actual - target) > self._tol(target):
                 raise SplitError("A(z) {}. rész síkbeli területhibája túl nagy: {:.10g}; "
                                  "megengedett: {:.10g}. Nem készült eredményréteg."
-                                 .format(index, actual - part.target_area, self._tol(part.target_area)))
+                                 .format(index, actual - target, self._tol(target)))
+            measured.append(actual)
+            errors.append(abs(actual - target))
+            relative.append(errors[-1] / target)
         geometries = [p.geometry for p in parts]
         union = self.b.union(geometries)
         if self.b.empty(union) or not self.b.valid(union):
@@ -508,8 +529,8 @@ class SplitEngine:
             "parts": len(parts), "missing_planar_area": missing,
             "outside_planar_area": outside, "overlap_planar_area": overlap,
             "topology_tolerance": topology_tol,
-            "max_absolute_area_error": max(abs(p.area_error) for p in parts),
-            "max_relative_area_error": max(abs(p.area_error) / p.target_area for p in parts),
+            "max_absolute_area_error": max(errors),
+            "max_relative_area_error": max(relative),
             "measured_source_area": self._area(source),
-            "measured_output_area": math.fsum(p.area for p in parts),
+            "measured_output_area": math.fsum(measured),
         }

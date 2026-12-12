@@ -2,9 +2,9 @@
 
 Equalyzer is a QGIS Python plugin that splits selected polygon features into parts of a given target area, or into a requested number of equal-area parts, using straight cuts that are strictly parallel to a direction line you draw.
 
-Version 1.6.0 is a major rewrite of the splitting engine. It handles branched, comb-, U- and H-shaped polygons and polygons with holes by cutting individual branches locally, while never changing the cut direction.
+Version 1.6.1 improves the handling of holes, multipart features and rounding at the requested area. It keeps straight, parallel cuts throughout the search. See the [bullet-point changelog](CHANGELOG.md).
 
-> **Status:** experimental. The engine is covered by QGIS-free regression tests, but native QGIS/Windows runtime verification is still pending (see [Tests](#tests)).
+> **Experimental release.** Tested with native QGIS 3.40.6 on Debian under WSL and with Shapely on Windows. The Windows QGIS desktop application remains unverified. See [Tests](#tests).
 > The user interface is currently in Hungarian; a detailed Hungarian guide is in [`README_HU.txt`](README_HU.txt).
 
 ## Requirements
@@ -17,7 +17,7 @@ No extra Python packages are needed to use the plugin.
 
 ## Installation
 
-1. Download `Equalyzer_1.6.0.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
+1. Download `Equalyzer_1.6.1.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
 2. In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**, pick the zip (no need to unpack it).
 3. Restart QGIS after upgrading so the new Python modules are loaded instead of the old ones.
 
@@ -40,6 +40,7 @@ A long computation can be stopped with the cancel button.
 - **Parallel cuts first.** The fast full-width parallel split is tried first. If it cannot produce valid connected parts, local branch handling starts automatically – no extra option and no manual branch selection needed.
 - **Local branch cuts.** A local cut crosses only the chosen branch and may end at that branch's existing boundary instead of cutting through other branches. The engine follows the topological events between projected vertices; it does not rasterize or merge approximate cells.
 - **Branch corridors and holes.** Pieces between two parallel cuts in a monotone branch corridor can be separated, which also allows splitting shapes that wrap around interior holes.
+- **Grouped cuts.** When two regions meet along multiple segments around a hole, the solver can cut those segments together and keep other arms attached. It also tries bands between two full cuts to isolate multiple side corridors at once.
 - **Bounded backtracking.** Alternative branches and cut orders are searched, and the *complete* final partition is validated, not just the next part. Higher thoroughness widens the search; it never loosens the accepted accuracy.
 
 ### Fixed rules
@@ -50,6 +51,10 @@ A long computation can be stopped with the cancel button.
 - **Area mode:** full target-area parts plus at most one remainder per originally connected input polygon (separate islands may get their own remainder). Remainders are listed after the parts of their component. If the area divides exactly, there is no remainder.
 
 ### Validation
+
+Full parts are checked against the requested area, or the feature area divided by the requested count. Rounding differences can be shared across the working cuts without changing the reported target. A total within tolerance of a single target counts as one full part.
+
+Web Mercator (EPSG:3857) can significantly distort planar area. For parcel measurements, export the source to a suitable local or equal-area CRS. Changing only the map display leaves the measured source area unchanged.
 
 Each result is checked for part count, validity, connectivity and area of every part, full coverage, no overhang or overlap, preservation of the original exterior/interior boundaries, parallelism of new edges, and unchanged number of islands and holes.
 
@@ -82,6 +87,7 @@ The output keeps the source attributes and adds these diagnostic fields (renamed
 ```bash
 python -m Equalyzer.tests.test_regression
 python -m Equalyzer.tests.test_branches
+python -m Equalyzer.tests.test_precision
 ```
 
 Native QGIS smoke test, from the QGIS Python console:
@@ -91,7 +97,7 @@ from Equalyzer.tests.qgis_smoke_test import run
 run(iface)
 ```
 
-The smoke test restores saved plugin and project settings and does not write to source layers.
+The smoke test restores saved plugin and project settings and does not write to source layers. It includes 144 synthetic requests in EPSG 23700, 32634, 3035, 3857, 32118 and 2263, including expected rejections. It also checks two geographic source CRSs and five small translations of a rotated polygon. The [fixture guide](tests/data/README.md) describes the cases.
 
 ## License
 

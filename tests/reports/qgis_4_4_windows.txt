@@ -1,0 +1,117 @@
+Equalyzer 1.6.2 on Windows | 2026-12-12
+QGIS Desktop 4.4.0-Auckland (07cadf6f102) | OSGeo4W x86_64 | Windows build 10.0.26300
+Python 3.12.16 | Qt 6.11.3 | PyQt 6.12.0 | GEOS 3.15.1 | GDAL 3.13.3 | PROJ 9.8.1
+Equalyzer_1.6.2.zip SHA-256 e1f573f2d4c8c17885d95ea6ce432f6bbb1712275848d4204aa2f6d63ff423f0
+
+QGIS Desktop loaded the plugin at startup from an isolated profile.
+The native suite ran with the application's QgsInterface and map canvas.
+
+Original 1.6.2 ZIP
+- English passed all 31 tests.
+- Hungarian passed 30 of 31. The feet test expected "ft²" and received "láb²".
+- Both desktop workflows below passed in each language.
+
+Repository tests
+- Only tests/qgis_smoke_test.py was replaced in the extracted plugin.
+- The tests check the distance unit enum and the corresponding localized area label.
+- Each language passed all 31 tests with zero skips. The full logs follow.
+- The 144 projected cases comprise 132 successful partitions (1,128 parts)
+  and 12 expected rejections. Five shifted copies and two geographic-source
+  rejections are separate from those 144 cases.
+
+Additional desktop checks
+The two workflows used the P01 and R01 geometries from tests/data/crs_cases.json.
+A Qt test driver selected the polygon and triggered the corresponding toolbar
+action. It clicked two points for a horizontal direction on the map, requested
+a preview, highlighted the second row, then clicked Apply. Each output retained
+the source CRS and parcel attribute. Output geometries were valid, matched the
+preview and covered the source. Its original WKB and attributes were unchanged.
+
+P01 | EPSG:23700 | count | 4 parts | 0 remainders
+Target 2400.0 m²
+Areas (m²) 2400.00000000, 2400.00000000, 2400.00000000, 2400.00000000
+
+R01 | EPSG:2263 | area | 5 parts | 1 remainder
+Target 21527.73472222 ft²
+Areas (ft²) 21527.73472222, 21527.73472222, 21527.73472222, 21527.73472221, 17222.18777778
+
+English and Hungarian QGIS returned identical areas. The labels for EPSG:2263
+were ft² and láb², respectively.
+
+English QGIS Desktop
+Equalyzer 1.6.2 | QGIS 4.4.0-Auckland
+test_gui_capture_cleanup_and_snapping (Equalyzer.tests.qgis_smoke_test.QgisTests.test_gui_capture_cleanup_and_snapping) ... ok
+test_gui_preview_reject_cleanup (Equalyzer.tests.qgis_smoke_test.QgisTests.test_gui_preview_reject_cleanup) ... ok
+test_native_Z_rejected (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_Z_rejected) ... ok
+test_native_area_is_raw_source_geometry_area (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_area_is_raw_source_geometry_area) ... ok
+test_native_concave_good_parallel_direction (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_concave_good_parallel_direction) ... ok
+test_native_count (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_count) ... ok
+test_native_custom_CRS (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_custom_CRS) ... ok
+test_native_diagonal_partition_is_rejected (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_diagonal_partition_is_rejected) ... ok
+test_native_feet_are_not_relabelled_as_square_metres (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_feet_are_not_relabelled_as_square_metres) ... ok
+test_native_geographic_planar_rejected (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_geographic_planar_rejected) ... ok
+test_native_hole (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_hole) ... ok
+test_native_icons_render (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_icons_render) ... ok
+test_native_invalid_repair_reported (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_invalid_repair_reported) ... ok
+test_native_irregular_fixture (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_irregular_fixture) ... ok
+test_native_local_U_four (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_local_U_four) ... ok
+test_native_local_hole_cycle_seven (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_local_hole_cycle_seven) ... ok
+test_native_local_remainder_not_per_branch (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_local_remainder_not_per_branch) ... ok
+test_native_local_two_holes_oblique (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_local_two_holes_oblique) ... ok
+test_native_multipart (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_multipart) ... ok
+test_native_multipart_impossible (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_multipart_impossible) ... ok
+test_native_oblique (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_oblique) ... ok
+test_native_output_and_attribute_collisions (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_output_and_attribute_collisions) ... ok
+test_native_parallel_only_rejects_bad_direction (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_parallel_only_rejects_bad_direction) ... ok
+test_native_project_measurement_settings_have_no_effect (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_project_measurement_settings_have_no_effect) ... ok
+test_native_removed_options_cannot_be_passed (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_removed_options_cannot_be_passed) ... ok
+test_native_small_remainder (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_small_remainder) ... ok
+test_native_synthetic_projected_cases (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_synthetic_projected_cases) ... ok
+test_native_target_and_remainder (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_target_and_remainder) ... ok
+test_native_task_completion (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_task_completion) ... ok
+test_native_translation_keeps_planar_units (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_translation_keeps_planar_units) ... ok
+test_native_whole_target_not_remainder (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_whole_target_not_remainder) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 3.523s
+
+OK
+
+Hungarian QGIS Desktop
+Equalyzer 1.6.2 | QGIS 4.4.0-Auckland
+test_gui_capture_cleanup_and_snapping (Equalyzer.tests.qgis_smoke_test.QgisTests.test_gui_capture_cleanup_and_snapping) ... ok
+test_gui_preview_reject_cleanup (Equalyzer.tests.qgis_smoke_test.QgisTests.test_gui_preview_reject_cleanup) ... ok
+test_native_Z_rejected (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_Z_rejected) ... ok
+test_native_area_is_raw_source_geometry_area (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_area_is_raw_source_geometry_area) ... ok
+test_native_concave_good_parallel_direction (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_concave_good_parallel_direction) ... ok
+test_native_count (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_count) ... ok
+test_native_custom_CRS (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_custom_CRS) ... ok
+test_native_diagonal_partition_is_rejected (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_diagonal_partition_is_rejected) ... ok
+test_native_feet_are_not_relabelled_as_square_metres (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_feet_are_not_relabelled_as_square_metres) ... ok
+test_native_geographic_planar_rejected (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_geographic_planar_rejected) ... ok
+test_native_hole (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_hole) ... ok
+test_native_icons_render (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_icons_render) ... ok
+test_native_invalid_repair_reported (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_invalid_repair_reported) ... ok
+test_native_irregular_fixture (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_irregular_fixture) ... ok
+test_native_local_U_four (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_local_U_four) ... ok
+test_native_local_hole_cycle_seven (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_local_hole_cycle_seven) ... ok
+test_native_local_remainder_not_per_branch (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_local_remainder_not_per_branch) ... ok
+test_native_local_two_holes_oblique (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_local_two_holes_oblique) ... ok
+test_native_multipart (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_multipart) ... ok
+test_native_multipart_impossible (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_multipart_impossible) ... ok
+test_native_oblique (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_oblique) ... ok
+test_native_output_and_attribute_collisions (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_output_and_attribute_collisions) ... ok
+test_native_parallel_only_rejects_bad_direction (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_parallel_only_rejects_bad_direction) ... ok
+test_native_project_measurement_settings_have_no_effect (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_project_measurement_settings_have_no_effect) ... ok
+test_native_removed_options_cannot_be_passed (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_removed_options_cannot_be_passed) ... ok
+test_native_small_remainder (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_small_remainder) ... ok
+test_native_synthetic_projected_cases (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_synthetic_projected_cases) ... ok
+test_native_target_and_remainder (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_target_and_remainder) ... ok
+test_native_task_completion (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_task_completion) ... ok
+test_native_translation_keeps_planar_units (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_translation_keeps_planar_units) ... ok
+test_native_whole_target_not_remainder (Equalyzer.tests.qgis_smoke_test.QgisTests.test_native_whole_target_not_remainder) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 3.505s
+
+OK

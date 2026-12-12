@@ -265,7 +265,9 @@ class QgisTests(unittest.TestCase):
 
     def test_native_invalid_repair_reported(self):
         r,_,_=split("POLYGON ((0 0,10 10,10 0,0 10,0 0))",value=4)
-        self.assertTrue(any("javítottam" in m for m in r.warnings))
+        from ..i18n import tr
+        warning = tr("Feature {} was repaired on a working copy. Validation uses the repaired geometry.")
+        self.assertIn(warning.format(17), r.warnings)
 
     def test_native_output_and_attribute_collisions(self):
         fields=QgsFields()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.4
+
+- Use Hungarian when the QGIS interface is Hungarian and English for every other QGIS language.
+- Translate both tools, dialog controls, preview tables, tooltips, progress messages, validation errors and repair warnings.
+- Replace both README screenshots with direct captures of the English plugin in QGIS 4.4.0.
+- Add language selection and translation checks. Verify both split modes in English, Hungarian and German QGIS on Windows.
+
 ## 1.6.3
 
 - Show how to split a parcel with an animated walkthrough, two worked examples and QGIS screenshots.

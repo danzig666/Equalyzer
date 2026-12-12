@@ -16,6 +16,7 @@ any geometrically feasible location (reported last), and allocates a disconnecte
 remainder only when every component can receive exact remaining area targets.
 Search is deliberately bounded and cancellable, not an infeasibility oracle.
 """
+from .i18n import tr
 from dataclasses import dataclass
 import hashlib
 import math
@@ -173,9 +174,7 @@ class BranchPartitioner:
 
     def _limit(self):
         raise BranchSearchLimit(
-            "Az ágkezelő keresés elérte a számítási keretet. Ez nem bizonyítja, hogy nincs "
-            "megoldás. Növeld a keresési alaposságot, vagy módosítsd a darabszámot / "
-            "célterületet. Az irány nem változott; részleges eredményréteg nem készült.")
+            tr("The branch search reached its limit. This does not prove that a split is impossible. Increase search effort or change the count or target area. The direction was preserved and no partial layer was created."))
 
     def _key(self, geom, specs):
         canonical = []

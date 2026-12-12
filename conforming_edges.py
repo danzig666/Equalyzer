@@ -9,6 +9,7 @@ is used. Local-branch results are conformed before acceptance; the fast path
 also uses this if its strict boundary audit detects roundoff. Every coordinate
 displacement is bounded and every part's area is independently rechecked.
 """
+from .i18n import tr
 import math
 from collections import defaultdict
 from .geometry_audit import _segments, _Index, _covered, _bounds
@@ -43,7 +44,7 @@ def conform_partition(backend, source, geometries, direction, tick=lambda: None)
                     continue
                 xa,ya=project(a); xb,yb=project(b)
                 if abs(ya-yb)>epsilon*2:
-                    raise SplitError("Az osztóél irányhibája nem kerekítési eltérés; nem javítható automatikusan.")
+                    raise SplitError(tr("The cut direction error exceeds roundoff and cannot be corrected automatically."))
                 cut_edges.append(((ya+yb)/2.0,a,b))
     cut_edges.sort(key=lambda item:item[0])
     groups=[]
@@ -84,7 +85,7 @@ def conform_partition(backend, source, geometries, direction, tick=lambda: None)
                             t=max(0.0,min(1.0,((p[0]-c[0])*dx+(p[1]-c[1])*dy)/(dx*dx+dy*dy)))
                             q=(c[0]+t*dx,c[1]+t*dy)
                         else:
-                            raise SplitError("Numerikusan bizonytalan, közel párhuzamos határmetszés.")
+                            raise SplitError(tr("A nearly parallel boundary intersection is numerically unstable."))
                     else:
                         t=(level-yc)/(yd-yc)
                         q=(c[0]+t*(d[0]-c[0]),c[1]+t*(d[1]-c[1]))
@@ -93,7 +94,7 @@ def conform_partition(backend, source, geometries, direction, tick=lambda: None)
                     q=(cx+x*ux-level*uy,cy+x*uy+level*ux)
                 displacement=_distance(p,q)
                 if displacement>epsilon*2:
-                    raise SplitError("A közös osztóél illesztése túllépné a numerikus mozgási tűrést.")
+                    raise SplitError(tr("Aligning the shared cut would move it beyond the numeric tolerance."))
                 max_shift=max(max_shift,displacement)
                 corrected[p]=q
     # Spatial hashing is an index ONLY: coordinates are never rounded to its
@@ -124,7 +125,7 @@ def conform_partition(backend, source, geometries, direction, tick=lambda: None)
                 q=p if p in original else register(corrected.get(p,p))
                 max_shift=max(max_shift,_distance(p,q))
                 if _distance(p,q)>epsilon*3:
-                    raise SplitError("A közös csomópont túllépné a numerikus mozgási tűrést.")
+                    raise SplitError(tr("The shared node would move beyond the numeric tolerance."))
                 row.append(q)
             mapped.append(row)
         prepared.append(mapped)
@@ -156,7 +157,7 @@ def conform_partition(backend, source, geometries, direction, tick=lambda: None)
             if len(set(output))>=3:
                 rebuilt.append(output)
         if not rebuilt:
-            raise SplitError("A közös osztóélek rendezése eltüntetne egy eredményrészt.")
+            raise SplitError(tr("Aligning shared edges would remove a part."))
         clean=backend.from_rings(rebuilt)
         if not backend.valid(clean):
             # Only exact collapsed zero-width spikes can be removed here; the
@@ -174,7 +175,7 @@ def conform_partition(backend, source, geometries, direction, tick=lambda: None)
                         if len(filled) > 1 else filled[0])
             clean = backend.translated(centered, cx, cy)
         if not backend.single(clean) or not backend.valid(clean):
-            raise SplitError("A közös osztóélek rendezése megváltoztatná az összefüggőséget.")
+            raise SplitError(tr("Aligning shared edges would change connectivity."))
         result.append(clean)
     # The local-origin makeValid round trip above can itself change an endpoint
     # by one ulp. Reuse the COMMON coordinate tuples once more, with no further
@@ -194,10 +195,10 @@ def conform_partition(backend, source, geometries, direction, tick=lambda: None)
             if len(set(row)) >= 3:
                 rr.append(row)
         if not rr:
-            raise SplitError("A végső közös csomópontozás üres poligont adna.")
+            raise SplitError(tr("Adding shared nodes would leave an empty polygon."))
         geom = backend.from_rings(rr)
         if not backend.valid(geom) or not backend.single(geom):
-            raise SplitError("A végső közös csomópontozás nem ad érvényes, összefüggő poligont.")
+            raise SplitError(tr("Adding shared nodes would fail to produce a valid connected polygon."))
         final.append(geom)
     return final,dict(shared_nodes_conformed=True,max_node_displacement=max_shift,
                       node_displacement_limit=epsilon*3)

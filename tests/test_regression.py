@@ -159,7 +159,7 @@ class EngineTests(unittest.TestCase):
     def test_impossible_parallel_direction_never_rotates(self):
         b=GeosBackend()
         engine=SplitEngine(b,SplitOptions('count',3,((0,0),(1,0)),precision=5))
-        with self.assertRaisesRegex(SplitError,'párhuzamos'):
+        with self.assertRaisesRegex(SplitError,'parallel'):
             engine.compute([InputFeature(1,U)])
         self.assertTrue(b.axes)
         self.assertTrue(all(abs(uy)<1e-14 for ux,uy in b.axes))
@@ -196,7 +196,7 @@ class EngineTests(unittest.TestCase):
     def test_overlap_rejected(self):
         r,b,o=compute(box(0,0,100,100),value=2)
         parts=[r.parts[0],replace(r.parts[1],geometry=r.parts[0].geometry)]
-        with self.assertRaisesRegex(SplitError,'Topológiai'):
+        with self.assertRaisesRegex(SplitError,'Topology'):
             SplitEngine(b,o).validate_partition(box(0,0,100,100),parts,2)
     def test_incorrect_count_rejected(self):
         r,b,o=compute()
@@ -241,9 +241,37 @@ def compile_methods(path, class_name, names, globals_dict):
     assert len(functions)==len(names)
     cls=ast.ClassDef(name='Extracted',bases=[],keywords=[],body=functions,decorator_list=[])
     mod=ast.fix_missing_locations(ast.Module(body=[cls],type_ignores=[]))
-    env=dict(globals_dict)
+    from ..i18n import tr
+    env=dict(globals_dict, tr=tr)
     exec(compile(mod,str(path),'exec'),env)
     return env['Extracted']
+
+
+class LanguageTests(unittest.TestCase):
+    def test_language_selection(self):
+        from .. import i18n
+        original = i18n._messages
+        self.addCleanup(setattr, i18n, "_messages", original)
+        for locale in ("hu", "hu_HU", "HU-hu", "en_US", "de_DE", "fr", "", None):
+            with self.subTest(locale=locale):
+                i18n.set_language(locale)
+                expected = "Előnézet" if locale in ("hu", "hu_HU", "HU-hu") else "Preview"
+                self.assertEqual(i18n.tr("Preview"), expected)
+
+    def test_catalogue_and_format_fields(self):
+        from string import Formatter
+        from ..i18n import _HUNGARIAN
+        messages = set()
+        for path in ROOT.glob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "tr":
+                    messages.add(ast.literal_eval(node.args[0]))
+        self.assertEqual(messages, set(_HUNGARIAN))
+        def fields(text):
+            return [item[1:] for item in Formatter().parse(text) if item[1] is not None]
+        for message, translated in _HUNGARIAN.items():
+            self.assertEqual(fields(message), fields(translated), message)
 
 
 class BackendContractTests(unittest.TestCase):
@@ -278,7 +306,7 @@ class BackendContractTests(unittest.TestCase):
             self.assertTrue(b.measurement_name.startswith('planar:'))
     def test_geographic_rejected(self):
         cls,_=self.backend_class()
-        with self.assertRaisesRegex(SplitError,'síkbeli'):
+        with self.assertRaisesRegex(SplitError,'planar'):
             cls({'geographic':True,'unit':'deg'})
     def test_invalid_crs_rejected(self):
         cls,_=self.backend_class()
@@ -426,7 +454,7 @@ class HighlightTests(unittest.TestCase):
     def test_renderer_failure_leaves_no_overlay(self):
         d=dialog_double(); Band.fail=True; d.table.selectRow(0)
         self.assertIsNone(d.highlight_band)
-        self.assertIn('nem jeleníthető',d.selection_info.text)
+        self.assertIn('Cannot display',d.selection_info.text)
     def test_backend_args_only_source_crs(self):
         d=dialog_double(); self.assertEqual(d._backend_args(),{'crs':'source'})
     def test_signal_is_connected_to_selection_change(self):

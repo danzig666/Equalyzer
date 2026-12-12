@@ -4,6 +4,7 @@ Original plugin author: Abel Koszeghy.
 The source layer is never edited. Geometry computation operates on snapshots,
 not layer/project QObjects. Qt/renderer/provider operations stay on the GUI thread.
 """
+from .i18n import tr
 import json
 import math
 import os
@@ -78,10 +79,10 @@ def build_output_layer(crs, source_fields, result, unit, source_name):
     empty/partly written result layers in the user's project.
     """
     if not result.parts:
-        raise SplitError("Üres eredmény nem írható ki.")
+        raise SplitError(tr("Cannot write an empty result."))
     output = QgsVectorLayer("MultiPolygon", "Equalyzer – " + source_name, "memory")
     if not output.isValid():
-        raise SplitError("Az ideiglenes eredményréteg nem hozható létre.")
+        raise SplitError(tr("Could not create the temporary output layer."))
     output.setCrs(QgsCoordinateReferenceSystem(crs))  # Keeps custom CRS without authid too.
     fields = []
     for field in source_fields:
@@ -95,18 +96,18 @@ def build_output_layer(crs, source_fields, result, unit, source_name):
     fields.extend(_new_field(names[name], kind) for name, kind in DIAGNOSTIC_FIELDS)
     provider = output.dataProvider()
     if not provider.addAttributes(fields):
-        raise SplitError("Az attribútummezők létrehozása sikertelen: " + provider.lastError())
+        raise SplitError(tr("Could not create attribute fields: ") + provider.lastError())
     output.updateFields()
     if len(output.fields()) != len(fields):
-        raise SplitError("Nem jött létre minden attribútummező.")
+        raise SplitError(tr("Some attribute fields were not created."))
     features = []
     source_field_count = len(source_fields)
     for global_id, part in enumerate(result.parts, 1):
         if len(part.attributes) != source_field_count:
-            raise SplitError("Az eredeti attribútumok száma nem egyezik a mezők számával.")
+            raise SplitError(tr("The number of source attributes differs from the field count."))
         geometry = QgsGeometry(part.geometry)
         if not geometry.isMultipart() and not geometry.convertToMultiType():
-            raise SplitError("A poligon nem alakítható biztonságosan eredménygeometriává.")
+            raise SplitError(tr("Cannot safely convert the polygon to the output geometry type."))
         feature = QgsFeature(output.fields())
         feature.setGeometry(geometry)
         feature.setAttributes(list(part.attributes) + diagnostic_values(part, global_id, unit))
@@ -115,8 +116,7 @@ def build_output_layer(crs, source_fields, result, unit, source_name):
     ok = bool(add_result[0]) if isinstance(add_result, tuple) else bool(add_result)
     output.updateExtents()
     if not ok or output.featureCount() != len(features):
-        raise SplitError("Nem sikerült minden eredményrészt kiírni ({} / {}). "
-                         "A részleges réteg nem került a projektbe. {}"
+        raise SplitError(tr("Only {} of {} parts were written. The partial layer was not added to the project. {}")
                          .format(output.featureCount(), len(features), provider.lastError()))
     output.setCustomProperty("equalyzer/version", VERSION)
     output.setCustomProperty("equalyzer/diagnosticFields", json.dumps(names))
@@ -246,7 +246,7 @@ class CaptureTool(QgsMapToolEmitPoint):
 
 class SplitTask(QgsTask):
     def __init__(self, features, options, backend_args, callback):
-        super().__init__("Equalyzer – ellenőrzött poligonfelosztás",
+        super().__init__(tr("Equalyzer – validated polygon split"),
                          qt_enum(QgsTask, "Flag", "CanCancel"))
         self.features = features
         self.options = options
@@ -335,8 +335,8 @@ class SplitPreviewDialog(QDialog):
             return default
 
     def _build_ui(self):
-        self.setWindowTitle("Equalyzer – " + ("célterület szerinti felosztás" if self.mode == "area"
-                                             else "N egyenlő területű rész"))
+        self.setWindowTitle("Equalyzer – " + (tr("Target area split") if self.mode == "area"
+                                             else tr("Equal parts split")))
         self.setWindowIcon(QIcon(self.plugin.icon_path(self.mode)))
         self.resize(540, 640)
         self.setMinimumWidth(460)
@@ -344,7 +344,7 @@ class SplitPreviewDialog(QDialog):
         self.info = QLabel()
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
-        self.parameters = QGroupBox("Felosztási paraméterek")
+        self.parameters = QGroupBox(tr("Split parameters"))
         form = QFormLayout(self.parameters)
         if self.mode == "area":
             self.value = QDoubleSpinBox()
@@ -355,39 +355,37 @@ class SplitPreviewDialog(QDialog):
             self.value = QSpinBox()
             self.value.setRange(2, 10000)
             self.value.setValue(self._setting(self._value_setting, 2, int))
-        form.addRow("Célterület részenként:" if self.mode == "area" else "Részek száma elemenként:", self.value)
+        form.addRow(tr("Target area per part") if self.mode == "area" else tr("Parts per feature"), self.value)
         self.precision = QSpinBox()
         self.precision.setRange(1, 5)
         self.precision.setValue(self._setting("precision", 3, int))
-        self.precision.setToolTip("1 = gyorsabb, kisebb keresési keret; 5 = több ágkombináció és hosszabb keresés.\n"
-                                  "Sikertelen próbánál érdemes növelni. A művelet megszakítható.\n"
-                                  "A vágásirány és a sikeres eredmény területi tűrése minden fokozaton azonos.")
-        form.addRow("Keresési alaposság:", self.precision)
-        self.repair = QCheckBox("Érvénytelen geometriák javítása feldolgozási másolaton")
+        self.precision.setToolTip(tr("1 searches faster. 5 explores more branch combinations and takes longer.\nTry a higher value if the search fails. You can cancel at any time.\nThe cut direction and area tolerance stay the same at every level."))
+        form.addRow(tr("Search effort"), self.precision)
+        self.repair = QCheckBox(tr("Repair invalid geometries on a working copy"))
         self.repair.setChecked(self._setting("repairInvalid", True, bool))
         form.addRow(self.repair)
         layout.addWidget(self.parameters)
-        self.map_group = QGroupBox("Vágásirány és kezdőoldal")
+        self.map_group = QGroupBox(tr("Cut direction and starting side"))
         direction_layout = QVBoxLayout(self.map_group)
-        self.direction_status = QLabel("Még nincs irányvonal. Az osztóvonalak ezzel párhuzamosak lesznek.")
+        self.direction_status = QLabel(tr("Draw a direction line. All cuts will be parallel to it."))
         self.direction_status.setWordWrap(True)
         direction_layout.addWidget(self.direction_status)
         line = QHBoxLayout()
-        self.draw_button = QPushButton("Irányvonal: két pont a térképen…")
+        self.draw_button = QPushButton(tr("Draw line with two map clicks…"))
         self.draw_button.clicked.connect(lambda: self._capture("direction"))
-        self.draw_button.setToolTip("A projekt aktuális illesztési beállításait használja. Jobb kattintás / Esc: megszakítás.")
+        self.draw_button.setToolTip(tr("Uses project snapping settings. Right-click or press Esc to cancel."))
         line.addWidget(self.draw_button)
-        self.side_button = QPushButton("Kezdőoldal kijelölése…")
+        self.side_button = QPushButton(tr("Choose starting side…"))
         self.side_button.clicked.connect(lambda: self._capture("side"))
         line.addWidget(self.side_button)
         direction_layout.addLayout(line)
-        self.side_status = QLabel("Kezdőoldal: alapértelmezett.")
+        self.side_status = QLabel(tr("Default starting side"))
         direction_layout.addWidget(self.side_status)
-        clear_side = QPushButton("Kezdőoldal törlése")
+        clear_side = QPushButton(tr("Clear starting side"))
         clear_side.clicked.connect(self._clear_side)
         direction_layout.addWidget(clear_side)
         layout.addWidget(self.map_group)
-        self.status = QLabel("Az előnézet nem kötelező. Az eredeti réteg nem változik.")
+        self.status = QLabel(tr("Preview is optional. The source layer stays unchanged."))
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.progress = QProgressBar()
@@ -395,38 +393,38 @@ class SplitPreviewDialog(QDialog):
         self.progress.hide()
         layout.addWidget(self.progress)
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Rész", "Terület", "Cél", "Eltérés", "Módszer"])
+        self.table.setHorizontalHeaderLabels([tr("Part"), tr("Area"), tr("Target"), tr("Difference"), tr("Method")])
         self.table.setEditTriggers(qt_enum(QTableWidget, "EditTrigger", "NoEditTriggers"))
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(qt_enum(QAbstractItemView, "SelectionBehavior", "SelectRows"))
         self.table.setSelectionMode(qt_enum(QAbstractItemView, "SelectionMode", "SingleSelection"))
         self.table.setSortingEnabled(False)
         self.table.itemSelectionChanged.connect(self._table_selection_changed)
-        self.table.setToolTip("Kattints egy sorra a poligonrész térképi kiemeléséhez. A nyílbillentyűk is használhatók.")
+        self.table.setToolTip(tr("Click a row or use the arrow keys to highlight a part on the map."))
         self.table.horizontalHeader().setSectionResizeMode(qt_enum(QHeaderView, "ResizeMode", "ResizeToContents"))
         self.table.setMaximumHeight(200)
         self.table.hide()
         layout.addWidget(self.table)
-        self.selection_info = QLabel("Kattints egy sorra a rész térképi kiemeléséhez.")
+        self.selection_info = QLabel(tr("Click a row to highlight a part on the map."))
         self.selection_info.setWordWrap(True)
         self.selection_info.hide()
         layout.addWidget(self.selection_info)
         row = QHBoxLayout()
-        self.preview_button = QPushButton("Előnézet")
+        self.preview_button = QPushButton(tr("Preview"))
         self.preview_button.clicked.connect(self._preview)
         row.addWidget(self.preview_button)
-        self.clear_button = QPushButton("Előnézet törlése")
+        self.clear_button = QPushButton(tr("Clear preview"))
         self.clear_button.clicked.connect(self._clear_preview_only)
         row.addWidget(self.clear_button)
-        self.stop_button = QPushButton("Számítás megszakítása")
+        self.stop_button = QPushButton(tr("Cancel calculation"))
         self.stop_button.clicked.connect(self._stop_task)
         self.stop_button.hide()
         row.addWidget(self.stop_button)
         layout.addLayout(row)
         box = QDialogButtonBox()
-        self.apply_button = box.addButton("Alkalmazás", qt_enum(QDialogButtonBox, "ButtonRole", "ActionRole"))
+        self.apply_button = box.addButton(tr("Apply"), qt_enum(QDialogButtonBox, "ButtonRole", "ActionRole"))
         self.apply_button.clicked.connect(self._apply)
-        cancel = box.addButton("Bezárás", qt_enum(QDialogButtonBox, "ButtonRole", "RejectRole"))
+        cancel = box.addButton(tr("Close"), qt_enum(QDialogButtonBox, "ButtonRole", "RejectRole"))
         cancel.clicked.connect(self.reject)
         layout.addWidget(box)
         self.value.valueChanged.connect(self._invalidate)
@@ -449,23 +447,19 @@ class SplitPreviewDialog(QDialog):
             self.unit = backend.unit_abbrev
             total = math.fsum(backend.area(f.geometry) for f in self.features)
             if not math.isfinite(total):
-                raise SplitError("Nem véges összterület.")
-            crs_name = self.source_crs.authid() or self.source_crs.description() or "egyedi vetület"
-            text = ("{} kijelölt elem · összterület: {:.4f} {}\n"
-                    "Mérés: kizárólag síkbeli, a forrásréteg vetületében ({}).\n"
-                    "A kijelölés megnyitáskori másolata.").format(
+                raise SplitError(tr("Total area must be finite."))
+            crs_name = self.source_crs.authid() or self.source_crs.description() or tr("custom CRS")
+            text = (tr("Selected features: {} · Total area: {:.4f} {}\nPlanar measurement in the source CRS ({}).\nSelection captured when this dialog opened.")).format(
                         len(self.features), total, self.unit, crs_name)
             if self.source_crs.authid() == "EPSG:3857":
-                text += ("\nFigyelem! A Web Mercator jelentősen torzíthatja a területet. "
-                         "Pontos területi felosztáshoz exportáld a forrásréteget megfelelő "
-                         "helyi vagy területtartó vetületbe.")
+                text += (tr("\nWeb Mercator can severely distort areas. Export the source to a suitable local or equal-area CRS for accurate splits."))
             if self.mode == "area":
                 self.value.setSuffix(" " + self.unit)
-                text += "\nCélterületű részek + maradék; különálló poligonoknál külön maradék lehet."
+                text += tr("\nFull target areas plus a possible remainder per island.")
             self.info.setText(text)
             self._valid_measurement = True
         except Exception as exc:
-            self.info.setText("Területmérési beállítási hiba: " + str(exc))
+            self.info.setText(tr("Area measurement error: ") + str(exc))
             self._valid_measurement = False
 
     def _update_controls(self):
@@ -483,7 +477,7 @@ class SplitPreviewDialog(QDialog):
         _dispose_band(self.canvas, self.highlight_band)
         self.highlight_band = None
         self._highlighted_index = None
-        self.selection_info.setText("Kattints egy sorra a rész térképi kiemeléséhez.")
+        self.selection_info.setText(tr("Click a row to highlight a part on the map."))
 
     def _selected_part_index(self):
         if self.result is None:
@@ -520,11 +514,11 @@ class SplitPreviewDialog(QDialog):
             band.setToGeometry(geometry, None)
             band.show()
             self._highlighted_index = index
-            self.selection_info.setText("Kiemelve: {}. rész · {:.8f} {}".format(index + 1, part.area, self.unit))
+            self.selection_info.setText(tr("Highlighted part {} · {:.8f} {}").format(index + 1, part.area, self.unit))
         except Exception as exc:
             self._clear_highlight()
-            self.plugin.log("A kijelölt rész kiemelése sikertelen: " + str(exc), WARNING)
-            self.selection_info.setText("A kiemelés nem jeleníthető meg: " + str(exc))
+            self.plugin.log(tr("Could not highlight the selected part: ") + str(exc), WARNING)
+            self.selection_info.setText(tr("Cannot display the highlight: ") + str(exc))
 
     def _clear_bands(self):
         self._clear_highlight()
@@ -538,7 +532,7 @@ class SplitPreviewDialog(QDialog):
         self.table.setRowCount(0)
         self.table.hide()
         self.selection_info.hide()
-        self.status.setText("Az előnézet nem kötelező. Az eredeti réteg nem változik.")
+        self.status.setText(tr("Preview is optional. The source layer stays unchanged."))
         self._update_controls()
 
     def _clear_preview_only(self):
@@ -547,7 +541,7 @@ class SplitPreviewDialog(QDialog):
 
     def _clear_side(self):
         self.start_point = None
-        self.side_status.setText("Kezdőoldal: alapértelmezett.")
+        self.side_status.setText(tr("Default starting side"))
         self._invalidate()  # Previously missing: a cleared side must invalidate preview.
 
     def _capture(self, kind):
@@ -559,8 +553,8 @@ class SplitPreviewDialog(QDialog):
         self.active_tool = CaptureTool(self.canvas, 2 if kind == "direction" else 1,
                                        lambda points: self._captured(kind, points))
         self.canvas.setMapTool(self.active_tool)
-        self.iface.messageBar().pushMessage("Equalyzer", "Kattints {}. Jobb kattintás vagy Esc: megszakítás.".format(
-            "az irányvonal két pontjára" if kind == "direction" else "a kijelölt poligon kívánt kezdőoldalára"),
+        self.iface.messageBar().pushMessage("Equalyzer", tr("Click {}. Right-click or press Esc to cancel.").format(
+            tr("two points to define the direction") if kind == "direction" else tr("the preferred starting side of the selected polygon")),
             level=INFO, duration=6)
 
     def _captured(self, kind, points):
@@ -578,15 +572,15 @@ class SplitPreviewDialog(QDialog):
                     self.direction_points = tuple(tuples)
                     (x1, y1), (x2, y2) = tuples
                     angle = math.degrees(math.atan2(y2-y1, x2-x1)) % 180
-                    self.direction_status.setText("Irányvonal beállítva: {:.2f}°. Kizárólag párhuzamos vágások.".format(angle))
+                    self.direction_status.setText(tr("Direction set to {:.2f}°. All cuts will be parallel.").format(angle))
                 else:
                     point_geom = QgsGeometry.fromPointXY(xy[0])
                     if not any(f.geometry.intersects(point_geom) for f in self.features):
-                        raise SplitError("A kezdőpont legyen valamelyik kijelölt poligonon belül vagy a határán.")
+                        raise SplitError(tr("Choose a point inside a selected polygon or on its boundary."))
                     self.start_point = tuples[0]
-                    self.side_status.setText("Kezdőoldal kijelölve ({:.3f}; {:.3f}).".format(*self.start_point))
+                    self.side_status.setText(tr("Starting side set at ({:.3f}, {:.3f}).").format(*self.start_point))
         except Exception as exc:
-            QMessageBox.warning(self, "Equalyzer – pontkijelölés", str(exc))
+            QMessageBox.warning(self, tr("Equalyzer – select a point"), str(exc))
         self._invalidate()
         self.show()
         self.raise_()
@@ -614,7 +608,7 @@ class SplitPreviewDialog(QDialog):
             return
         self._clear_bands()
         self._apply_after_task = apply
-        self.status.setText("Számítás és ellenőrzés folyamatban… A művelet megszakítható.")
+        self.status.setText(tr("Calculating and validating… You can cancel this operation."))
         self.progress.setRange(0, 0)
         self.task = SplitTask(self.features, self._options(), self._backend_args(), self._task_finished)
         self.task.progressChanged.connect(self._progress_changed)
@@ -629,7 +623,7 @@ class SplitPreviewDialog(QDialog):
     def _stop_task(self):
         if self.task is not None:
             self.task.cancel()
-            self.status.setText("Megszakítás folyamatban; az aktuális geometriai művelet befejezésére várok…")
+            self.status.setText(tr("Cancelling after the current geometry operation finishes…"))
             self.stop_button.setEnabled(False)
 
     def _task_finished(self, task, success):
@@ -640,10 +634,10 @@ class SplitPreviewDialog(QDialog):
         self._update_controls()
         if not success or task.isCanceled():
             self.result = None
-            self.status.setText("A művelet megszakadt; nem készült eredményréteg.")
+            self.status.setText(tr("Operation cancelled. No output layer was created."))
             if task.error and not task.isCanceled():
                 self.plugin.log(task.trace or task.error, WARNING)
-                QMessageBox.warning(self, "Equalyzer – nem készült eredmény", task.error)
+                QMessageBox.warning(self, tr("Equalyzer – no result"), task.error)
             return
         self.result = task.result
         self.unit = task.unit
@@ -686,7 +680,7 @@ class SplitPreviewDialog(QDialog):
             self.table.clearSelection()
             self.table.setRowCount(min(limit, len(parts)))
             for index, part in enumerate(parts[:limit]):
-                method = {"parallel": "párhuzamos", "parallel_local": "párhuzamos · helyi", "unchanged": "változatlan"}[part.method]
+                method = {"parallel": tr("Parallel"), "parallel_local": tr("Parallel · local"), "unchanged": tr("Unchanged")}[part.method]
                 values = [str(index + 1), "{:.8f}".format(part.area), "{:.8f}".format(part.target_area),
                           "{:+.8f}".format(part.area_error), method]
                 for col, text in enumerate(values):
@@ -701,15 +695,15 @@ class SplitPreviewDialog(QDialog):
         self.table.show()
         self.selection_info.show()
         self._table_selection_changed()
-        message = "{} ellenőrzött rész. Mértékegység: {}. Az Alkalmazás ugyanezeket a geometriákat írja ki.".format(len(parts), self.unit)
+        message = tr("Verified parts: {}. Area unit: {}. Apply writes the preview geometries.").format(len(parts), self.unit)
         if self.result.statistics.get("branch_components", 0):
-            message += "\nÁgkezelés: helyi, továbbra is egyenes és párhuzamos vágásokkal."
+            message += tr("\nLocal branch cuts are straight and parallel.")
         if len(parts) > limit:
-            message += "\nAz előnézet és táblázat az első 1000 részt mutatja; az ellenőrzés minden részre lefutott."
+            message += tr("\nThe preview and table show the first 1,000 parts. All parts were validated.")
         if self.result.warnings:
             message += "\n\n" + "\n".join(self.result.warnings[:5])
             if len(self.result.warnings) > 5:
-                message += "\nTovábbi figyelmeztetések a QGIS üzenetnaplójában."
+                message += tr("\nSee the QGIS message log for more warnings.")
             for warning in self.result.warnings:
                 self.plugin.log(warning, WARNING)
         self.status.setText(message)
@@ -719,25 +713,25 @@ class SplitPreviewDialog(QDialog):
             return
         try:
             if QgsProject.instance().mapLayer(self.layer_id) is None:
-                raise SplitError("A forrásréteg már nincs a projektben.")
+                raise SplitError(tr("The source layer is no longer in the project."))
             output = build_output_layer(self.source_crs, self.source_fields, self.result,
                                         self.unit, self.source_name)
             added = QgsProject.instance().addMapLayer(output)
             if added is None or not added.isValid():
-                raise SplitError("Az ellenőrzött eredményréteg nem adható a projekthez.")
-            message = "{} rész elkészült. Az eredmény ideiglenes réteg: a megtartásához mentsd például GeoPackage-be.".format(len(self.result.parts))
+                raise SplitError(tr("Could not add the validated output layer to the project."))
+            message = tr("Parts created: {}. Save the temporary layer to keep it, for example as a GeoPackage.").format(len(self.result.parts))
             self.plugin.log(json.dumps(self.result.statistics, ensure_ascii=False), INFO)
             for warning in self.result.warnings:
                 self.plugin.log(warning, WARNING)
             level = WARNING if self.result.warnings else INFO
             self.iface.messageBar().pushMessage("Equalyzer", message, level=level, duration=12)
             if self.result.warnings:
-                QMessageBox.information(self, "Equalyzer – elkészült, figyelmeztetéssel",
+                QMessageBox.information(self, tr("Equalyzer – completed with warnings"),
                                         message + "\n\n" + "\n".join(self.result.warnings[:8]))
             self.accept()
         except Exception as exc:
             self.plugin.log(traceback.format_exc(), CRITICAL)
-            QMessageBox.critical(self, "Equalyzer – kiírási hiba", str(exc))
+            QMessageBox.critical(self, tr("Equalyzer – output error"), str(exc))
 
     def _map_crs_changed(self, *args):
         if self.closed:
@@ -749,11 +743,11 @@ class SplitPreviewDialog(QDialog):
                 self._render_preview()
             except Exception as exc:
                 self._clear_bands()
-                self.status.setText("Az előnézet vetületi átalakítása sikertelen: " + str(exc))
+                self.status.setText(tr("Could not transform the preview: ") + str(exc))
 
     def _source_changed(self, *args):
         if not self.closed:
-            self.iface.messageBar().pushMessage("Equalyzer", "A forrásréteg megváltozott. Nyisd meg újra a felosztást.",
+            self.iface.messageBar().pushMessage("Equalyzer", tr("The source layer changed. Reopen the split dialog."),
                                                 level=WARNING, duration=8)
             self.reject()
 
@@ -816,8 +810,8 @@ class PolygonSplitter:
         self.toolbar = self.iface.addToolBar("Equalyzer")
         self.toolbar.setObjectName("Equalyzer")
         commands = (
-            ("area", "Célterület szerinti felosztás", "Célterületű poligonok és maradék, síkbeli méréssel, kizárólag párhuzamos vágásokkal."),
-            ("count", "Felosztás N egyenlő területű részre", "Pontosan a megadott számú, összefüggő, egyenlő területű rész."),
+            ("area", tr("Split by target area"), tr("Create full target areas and a remainder using planar measurement and parallel cuts.")),
+            ("count", tr("Split into equal parts"), tr("Create the requested number of connected parts of equal area.")),
         )
         for mode, text, tooltip in commands:
             action = QAction(QIcon(self.icon_path(mode)), text, self.iface.mainWindow())
@@ -836,7 +830,7 @@ class PolygonSplitter:
             signal.connect(slot)
             self._signals.append((signal, slot))
         self._layer_changed(self.iface.activeLayer())
-        self.log("Equalyzer {} betöltve.".format(VERSION))
+        self.log(tr("Equalyzer {} loaded.").format(VERSION))
 
     def _layer_changed(self, layer):
         if self._watched_layer is not None:
@@ -868,9 +862,9 @@ class PolygonSplitter:
         try:
             layer = self.iface.activeLayer()
             if not isinstance(layer, QgsVectorLayer) or not layer.isValid() or layer.geometryType() != POLYGON_TYPE:
-                raise SplitError("Jelölj ki egy érvényes poligonréteget.")
+                raise SplitError(tr("Select a valid polygon layer."))
             if layer.selectedFeatureCount() == 0:
-                raise SplitError("Jelölj ki legalább egy poligonelemet.")
+                raise SplitError(tr("Select at least one polygon feature."))
             dialog = SplitPreviewDialog(self, layer, mode)
             self.dialog = dialog
             dialog.finished.connect(lambda _code, d=dialog: self._dialog_finished(d))

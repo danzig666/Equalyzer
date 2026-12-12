@@ -2,11 +2,28 @@
 
 Equalyzer is a QGIS Python plugin that splits selected polygon features into parts of a given target area, or into a requested number of equal-area parts, using straight cuts that are strictly parallel to a direction line you draw.
 
-Version 1.6.2 is a standard QGIS plugin release. It uses the same splitting algorithm as 1.6.1. See the [changelog](CHANGELOG.md).
+![Equalyzer animation showing a parcel split into four equal parts along a chosen direction](docs/split.gif)
+
+**Version 1.6.3** · [Download the QGIS plugin](https://github.com/danzig666/Equalyzer/releases/download/v1.6.3/Equalyzer_1.6.3.zip) · [Changelog](CHANGELOG.md)
 
 **Tested on Windows with QGIS Desktop 4.4.0 (Auckland).** Both splitting tools passed automated desktop checks in English and Hungarian QGIS. See [Tests](#tests) for coverage and results.
 
 The plugin interface is in Hungarian. See the [Hungarian guide](README_HU.txt).
+
+## One parcel, two ways to split it
+
+Both examples use the same 9,600 m² parcel in EPSG:23700 and a horizontal direction line. The parcel narrows toward the top, so the upper strips need more height to reach the same area.
+
+| Choose a count of 4 | Choose a target of 2,000 m² |
+|---|---|
+| ![Four 2,400 square metre parts](docs/count-map.png) | ![Four 2,000 square metre parts and a gold 1,600 square metre remainder](docs/area-map.png) |
+| Four equal parts of 2,400 m². | Four full parts and one 1,600 m² remainder in gold. |
+
+The diagrams use the computed boundaries. The screenshots below show the actual QGIS 4.4.0 previews with labels translated into English for this guide. Select a row to highlight the corresponding part on the map.
+
+| Equal parts preview | Target area preview |
+|---|---|
+| [![Count preview with the second of four rows highlighted](docs/count.png)](docs/count.png) | [![Area preview showing the fifth part as the remainder](docs/area.png)](docs/area.png) |
 
 ## Requirements
 
@@ -18,7 +35,7 @@ No extra Python packages are needed to use the plugin.
 
 ## Installation
 
-1. Download `Equalyzer_1.6.2.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
+1. Download `Equalyzer_1.6.3.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
 2. In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**, pick the zip (no need to unpack it).
 3. Restart QGIS after upgrading so the new Python modules are loaded instead of the old ones.
 

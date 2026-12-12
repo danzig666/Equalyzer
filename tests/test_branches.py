@@ -93,7 +93,7 @@ class BranchTests(unittest.TestCase):
         def limited(obj,*args,**kwargs):
             original(obj,*args,**kwargs);obj.max_states=0
         with patch.object(BranchPartitioner,'__init__',limited):
-            with self.assertRaisesRegex(SplitError,'nem bizonyítja'):
+            with self.assertRaisesRegex(SplitError,'does not prove'):
                 compute(U,value=4)
 
     def test_branch_cancellation_and_guard_cleanup(self):

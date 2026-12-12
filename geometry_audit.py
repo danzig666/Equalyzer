@@ -5,6 +5,7 @@ geometry modification, buffer tolerance or dependency on the cut search itself.
 All tolerances are linear SOURCE-coordinate tolerances, independent of the map
 canvas CRS or project measurement settings.
 """
+from .i18n import tr
 import math
 from .split_engine import SplitError
 
@@ -96,7 +97,7 @@ def _covered(a, b, index, epsilon):
 def audit_edges(backend, source, geometries, union, direction, tick=lambda: None):
     source_segments = list(_segments(backend, source))
     if not source_segments:
-        raise BoundaryAuditError("Az eredeti poligonhatár nem ellenőrizhető.")
+        raise BoundaryAuditError(tr("The original polygon boundary could not be verified."))
     bounds = _bounds(source_segments)
     span = max(bounds[2] - bounds[0], bounds[3] - bounds[1])
     coordinate_scale = max(abs(value) for value in bounds)
@@ -114,26 +115,24 @@ def audit_edges(backend, source, geometries, union, direction, tick=lambda: None
                 new_edge_count += 1
                 max_normal_error = max(max_normal_error, perpendicular)
             elif not _covered(a, b, index, epsilon):
-                raise BoundaryAuditError("Az eredményben az eredeti határhoz nem tartozó, nem párhuzamos "
-                                 "osztóél található. Az eredményréteg nem készült el.")
+                raise BoundaryAuditError(tr("A new edge is not parallel to the direction line. No output layer was created."))
     source_components = backend.components(source)
     output_components = backend.components(union)
     source_holes = sum(len(backend.rings(g)) - 1 for g in source_components)
     output_holes = sum(len(backend.rings(g)) - 1 for g in output_components)
     if len(source_components) != len(output_components) or source_holes != output_holes:
-        raise BoundaryAuditError("Az egyesített eredmény szigeteinek vagy belső lyukainak száma megváltozott.")
+        raise BoundaryAuditError(tr("The number of islands or holes changed after merging the parts."))
     # Full bidirectional boundary coverage: keeps holes and narrow notches,
     # and checks more than just a small symmetric-difference AREA.
     union_segments = list(_segments(backend, union))
     if not union_segments:
-        raise BoundaryAuditError("Az egyesített eredmény poligonhatára hiányzik.")
+        raise BoundaryAuditError(tr("The combined result has no polygon boundary."))
     union_index = _Index(list(union_segments))
     for segments, other_index in ((source_segments, union_index), (union_segments, index)):
         for a, b in segments:
             tick()
             if not _covered(a, b, other_index, epsilon):
-                raise BoundaryAuditError("Az eredeti külső vagy belső poligonhatár elmozdult a megengedett "
-                                 "numerikus tűrésen túl. Nem készült eredményréteg.")
+                raise BoundaryAuditError(tr("An outer or inner boundary moved beyond the numeric tolerance. No output layer was created."))
     return dict(parallel_edges_verified=True, source_boundary_verified=True,
                 linear_tolerance=epsilon, parallel_segment_occurrences=new_edge_count,
                 max_parallel_normal_error=max_normal_error)

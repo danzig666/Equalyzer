@@ -13,12 +13,13 @@ Every cut is straight and parallel to the user-drawn direction in the source
 CRS. There is no alternate-angle path or setting. An unsuccessful constrained
 partition raises an error instead of silently changing the requested direction.
 """
+from .i18n import tr
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, List, Optional, Tuple
 import math
 import time
 
-VERSION = "1.6.3"
+VERSION = "1.6.4"
 MAX_PARTS = 10000
 MAX_TOTAL_PARTS = 50000
 RELATIVE_AREA_TOLERANCE = 1e-7
@@ -108,13 +109,13 @@ def area_tolerance(target, absolute_floor=1e-7):
 def target_areas(total, target, absolute_floor=1e-7):
     """Working cut areas. Full parts are audited against the original request."""
     if not (math.isfinite(total) and math.isfinite(target)) or total <= 0 or target <= 0:
-        raise SplitError("A teljes területnek és a célterületnek pozitív, véges számnak kell lennie.")
+        raise SplitError(tr("Total area and target area must be positive finite numbers."))
     tol = area_tolerance(target, absolute_floor)
     if target >= total:
         return [(total, target - total > tol)]
     ratio = total / target
     if not math.isfinite(ratio) or ratio > MAX_PARTS + 1:
-        raise SplitError("A célterület túl kicsi: legfeljebb 10 000 rész készíthető egy poligonból.")
+        raise SplitError(tr("Target area too small. A polygon can have at most 10,000 parts."))
     full = int(math.floor(ratio))
     remainder = total - full * target
     if target - remainder <= tol and full + 1 <= MAX_PARTS:
@@ -123,7 +124,7 @@ def target_areas(total, target, absolute_floor=1e-7):
         remainder = total - full * target
     count = full + (1 if remainder > tol else 0)
     if count > MAX_PARTS:
-        raise SplitError("A felosztás több mint 10 000 részt eredményezne.")
+        raise SplitError(tr("The split would produce more than 10,000 parts."))
     targets = [(target, False)] * full
     if remainder > tol:
         targets.append((remainder, True))
@@ -161,13 +162,13 @@ class SplitEngine:
     def _validate_options(self):
         o = self.o
         if o.mode not in ("area", "count"):
-            raise SplitError("Ismeretlen felosztási mód.")
+            raise SplitError(tr("Unknown split mode."))
         if isinstance(o.value, bool) or not math.isfinite(float(o.value)) or o.value <= 0:
-            raise SplitError("A célértéknek pozitív, véges számnak kell lennie.")
+            raise SplitError(tr("The target must be a positive finite number."))
         if o.mode == "count" and (int(o.value) != o.value or not 2 <= int(o.value) <= MAX_PARTS):
-            raise SplitError("A darabszám 2 és 10 000 közötti egész szám lehet.")
+            raise SplitError(tr("Enter a whole number from 2 to 10,000 for the part count."))
         if not isinstance(o.precision, int) or not 1 <= o.precision <= 5:
-            raise SplitError("A pontosság 1 és 5 közötti egész szám lehet.")
+            raise SplitError(tr("Search effort must be a whole number from 1 to 5."))
         try:
             (x1, y1), (x2, y2) = o.direction
             if not all(math.isfinite(float(v)) for v in (x1, y1, x2, y2)):
@@ -180,7 +181,7 @@ class SplitEngine:
             if o.start_point is not None and not all(math.isfinite(float(v)) for v in o.start_point):
                 raise ValueError()
         except (ValueError, TypeError, OverflowError):
-            raise SplitError("Az irányvonalhoz két különböző, érvényes pont szükséges.")
+            raise SplitError(tr("Choose two distinct valid points for the direction line."))
         # Undirected line orientation: reversing clicks must not reverse default sweep.
         return ((math.degrees(math.atan2(dy, dx)) + 90.0) % 180.0) - 90.0
 
@@ -194,7 +195,7 @@ class SplitEngine:
         self._tick()
         value = self.b.area(geom)
         if not math.isfinite(value) or value < 0:
-            raise SplitError("Érvénytelen síkbeli területmérési eredmény. Ellenőrizd a forrásréteg vetületét és geometriáját.")
+            raise SplitError(tr("Invalid planar area. Check the source CRS and geometry."))
         return value
 
     def _tol(self, target):
@@ -205,24 +206,23 @@ class SplitEngine:
         geom = self.b.clone(feature.geometry)
         self.b.check_supported(geom)
         if self.b.empty(geom):
-            raise SplitError("Üres geometria.")
+            raise SplitError(tr("Empty geometry."))
         for pt in self.b.vertices(geom):
             if not all(math.isfinite(float(v)) for v in pt):
-                raise SplitError("A geometria nem véges koordinátát tartalmaz.")
+                raise SplitError(tr("The geometry contains a nonfinite coordinate."))
         if not self.b.valid(geom):
             if not self.o.repair_invalid:
-                raise SplitError("Érvénytelen geometria; a geometriajavítás nincs engedélyezve.")
+                raise SplitError(tr("Invalid geometry. Geometry repair is disabled."))
             geom = self.b.make_valid(geom)
-            warnings.append("A(z) {} azonosítójú elem geometriáját feldolgozási másolaton javítottam; "
-                            "az ellenőrzés ehhez a javított geometriához viszonyít.".format(feature.source_id))
+            warnings.append(tr("Feature {} was repaired on a working copy. Validation uses the repaired geometry.").format(feature.source_id))
         components = self.b.components(geom)
         if not components or any(self.b.empty(g) or not self.b.valid(g) for g in components):
-            raise SplitError("Nem állítható elő érvényes poligongeometria.")
+            raise SplitError(tr("Could not produce valid polygon geometry."))
         if any(self._area(g) <= 0 for g in components):
-            raise SplitError("Nulla területű poligonkomponens.")
+            raise SplitError(tr("A polygon component has zero area."))
         footprint = self.b.union(components)
         if not self.b.valid(footprint):
-            raise SplitError("A poligonkomponensek egyesítése érvénytelen.")
+            raise SplitError(tr("The union of the polygon components is invalid."))
         # Merge components sharing an actual edge after makeValid; point-touching
         # islands stay separate. components() never chooses just the largest.
         components = self.b.components(footprint)
@@ -251,9 +251,7 @@ class SplitEngine:
         if (sum(allocations) != count or any(n < 1 for n in allocations) or
                 any(abs(a / n - target) > self._tol(target) for a, n in zip(areas, allocations))):
             raise SplitError(
-                "A többtagú elem {} különálló poligonja nem osztható {} összefüggő, egyenlő "
-                "területű részre: az egyes szigetek területe nem a kívánt részterület egész "
-                "számú többszöröse. Válassz más darabszámot, vagy bontsd a forrást külön elemekre."
+                tr("Cannot split {} islands into {} connected parts of equal area. Each island must contain a whole number of target areas. Change the count or separate the source features.")
                 .format(len(components), count))
         return target, [[(area / n, False)] * n for area, n in zip(areas, allocations)]
 
@@ -261,7 +259,7 @@ class SplitEngine:
         start_time = time.monotonic()
         features = list(features)
         if not features:
-            raise SplitError("Nincs feldolgozható kijelölt elem.")
+            raise SplitError(tr("No selected features can be processed."))
         result = SplitResult()
         plans = []
         self._expected = 0
@@ -271,10 +269,10 @@ class SplitEngine:
                 source, components, from_low = self._prepare(feature, result.warnings)
                 nominal, targets = self._component_targets(components)
             except SplitError as exc:
-                raise SplitError("Elem {}: {}".format(feature.source_id, exc)) from exc
+                raise SplitError(tr("Feature {}: {}").format(feature.source_id, exc)) from exc
             self._expected += sum(len(t) for t in targets)
             if self._expected > MAX_TOTAL_PARTS:
-                raise SplitError("Egy művelettel legfeljebb 50 000 eredményrész készíthető.")
+                raise SplitError(tr("A single operation can produce at most 50,000 parts."))
             plans.append((feature, source, components, nominal, targets, from_low))
         self._search_limit = max(2000, self._expected * (16 + self.o.precision * 8))
         for source_index, (feature, source, components, nominal, targets, from_low) in enumerate(plans):
@@ -360,17 +358,12 @@ class SplitEngine:
                 audit["source_id"] = feature.source_id
                 audit["input_components"] = len(components)
                 if self.o.mode == "area" and len(components) > 1:
-                    result.warnings.append("Elem {}: {} különálló bemeneti poligon; mindegyiknek "
-                                           "külön maradéka lehet.".format(feature.source_id, len(components)))
+                    result.warnings.append(tr("Feature {} has {} separate polygons. Each may have its own remainder.").format(feature.source_id, len(components)))
                 result.audits.append(audit)
             except _NoCut as exc:
-                raise SplitError("Elem {}: a megadott iránnyal nem találtam ellenőrzött, pontos, "
-                                 "összefüggő részeket adó, kizárólag párhuzamos felosztást. "
-                                 "Rajzolj másik irányvonalat, vagy módosítsd a darabszámot / célterületet. "
-                                 "A helyi ágkezelés sem talált megfelelő felosztást; ez nem általános lehetetlenségi bizonyítás. "
-                                 "Eltérő irányú vágás és eredményréteg nem készült.".format(feature.source_id)) from exc
+                raise SplitError(tr("Feature {} could not be split into valid connected parts using parallel cuts in this direction. The local branch search also failed. This does not prove that a split is impossible. Try a different line, count or target area. No other direction was used and no layer was created.").format(feature.source_id)) from exc
             except SplitError as exc:
-                raise SplitError("Elem {}: {}".format(feature.source_id, exc)) from exc
+                raise SplitError(tr("Feature {}: {}").format(feature.source_id, exc)) from exc
             result.parts.extend(source_parts)
             self._done += len(source_parts)
             self._report_progress(95.0 * self._done / max(1, self._expected))
@@ -477,9 +470,9 @@ class SplitEngine:
         """Independent postcondition checks; no 'best effort' success path."""
         self._tick()
         if len(parts) != expected_count:
-            raise SplitError("Hibás eredménydarabszám: {} helyett {}.".format(expected_count, len(parts)))
+            raise SplitError(tr("Expected {} parts but got {}.").format(expected_count, len(parts)))
         if not parts:
-            raise SplitError("Üres eredmény.")
+            raise SplitError(tr("Empty result."))
         if nominal is None:
             nominal = (float(self.o.value) if self.o.mode == "area" else
                        self._area(source) / int(self.o.value))
@@ -487,16 +480,15 @@ class SplitEngine:
         for index, part in enumerate(parts, 1):
             self._tick()
             if self.b.empty(part.geometry) or not self.b.valid(part.geometry) or not self.b.single(part.geometry):
-                raise SplitError("A(z) {}. eredményrész nem érvényes, összefüggő poligon.".format(index))
+                raise SplitError(tr("Part {} is not a valid connected polygon.").format(index))
             actual = self._area(part.geometry)
             target = part.target_area if part.is_remainder else nominal
             if (not math.isfinite(target) or target <= 0 or
                     (part.is_remainder and self.o.mode != "area") or
                     abs(part.target_area - target) > self._tol(target)):
-                raise SplitError("Hibás célterület vagy maradékjelölés.")
+                raise SplitError(tr("Invalid target area or remainder flag."))
             if actual <= 0 or abs(actual - target) > self._tol(target):
-                raise SplitError("A(z) {}. rész síkbeli területhibája túl nagy: {:.10g}; "
-                                 "megengedett: {:.10g}. Nem készült eredményréteg."
+                raise SplitError(tr("Part {} has a planar area error of {:.10g}, exceeding the tolerance of {:.10g}. No layer was created.")
                                  .format(index, actual - target, self._tol(target)))
             measured.append(actual)
             errors.append(abs(actual - target))
@@ -504,7 +496,7 @@ class SplitEngine:
         geometries = [p.geometry for p in parts]
         union = self.b.union(geometries)
         if self.b.empty(union) or not self.b.valid(union):
-            raise SplitError("Az eredmény egyesített geometriája érvénytelen.")
+            raise SplitError(tr("The union of the output parts is invalid."))
         source_area = self.b.planar_area(source)
         vertices = list(self.b.vertices(source))
         coord_scale = max((max(abs(x), abs(y)) for x, y in vertices), default=1.0)
@@ -518,8 +510,7 @@ class SplitEngine:
         summed = math.fsum(self.b.planar_area(g) for g in geometries)
         overlap = max(0.0, summed - self.b.planar_area(union))
         if max(missing, outside, overlap) > topology_tol:
-            raise SplitError("Topológiai ellenőrzés sikertelen: hiány={:.10g}, túlnyúlás={:.10g}, "
-                             "átfedés={:.10g} (réteg-területegység²); tűrés={:.10g}."
+            raise SplitError(tr("Topology check failed. Gap {:.10g}, overhang {:.10g}, overlap {:.10g} in squared layer units. Tolerance {:.10g}.")
                              .format(missing, outside, overlap, topology_tol))
         from .geometry_audit import audit_edges
         axis = self._axis(source, self._preferred)

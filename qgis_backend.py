@@ -4,6 +4,7 @@ Construct this adapter inside the worker using a copied source CRS.
 Area is always QgsGeometry.area(), in the square of the source coordinate unit.
 No project ellipsoid, project display unit, or alternate measurement is consulted.
 """
+from .i18n import tr
 import math
 from qgis.core import (
     Qgis, QgsCoordinateReferenceSystem, QgsGeometry, QgsPoint, QgsPointXY,
@@ -32,24 +33,22 @@ class QgisBackend:
     def __init__(self, crs):
         self.crs = QgsCoordinateReferenceSystem(crs)
         if not self.crs.isValid():
-            raise SplitError("A forrásréteg vetülete nincs érvényesen megadva.")
+            raise SplitError(tr("The source layer has no valid CRS."))
         self.distance_unit = self.crs.mapUnits()
         if self.crs.isGeographic() or self.distance_unit == DISTANCE_DEGREES:
-            raise SplitError("A plugin kizárólag síkbeli területmérést használ a forrásréteg vetületében. "
-                             "A fok alapú forrást előbb exportáld megfelelő síkbeli vetületbe (például EOV). "
-                             "A projekt megjelenítési vetületének átállítása önmagában nem elegendő.")
+            raise SplitError(tr("Equalyzer measures planar area in the source CRS. Export degree-based layers to a suitable projected CRS first. Changing the map CRS alone is insufficient."))
         if self.distance_unit == DISTANCE_UNKNOWN:
-            raise SplitError("A forrásréteg koordináta-mértékegysége ismeretlen; adj meg érvényes síkbeli vetületet.")
+            raise SplitError(tr("Unknown source coordinate unit. Choose a valid projected CRS."))
         # Preserve the actual coordinate unit even for centimetres or US survey
         # feet; do not relabel raw geometry area as a different square unit.
         length_label = QgsUnitTypes.toAbbreviatedString(self.distance_unit)
         if not length_label:
-            raise SplitError("A forrásréteg koordináta-mértékegysége nem azonosítható.")
+            raise SplitError(tr("Cannot identify the source coordinate unit."))
         self.unit_abbrev = length_label + "²"
         metres_per_unit = QgsUnitTypes.fromUnitToUnitFactor(self.distance_unit, DISTANCE_METERS)
         square_metres_per_unit = metres_per_unit * metres_per_unit
         if not math.isfinite(square_metres_per_unit) or square_metres_per_unit <= 0:
-            raise SplitError("A forrásréteg hosszúságegysége nem használható síkbeli területméréshez.")
+            raise SplitError(tr("The source length unit cannot be used for planar area measurement."))
         # Conversion is ONLY for the numerical tolerance floor, never for areas.
         self.area_floor = 1e-7 / square_metres_per_unit
         self.measurement_name = "planar:" + (self.crs.authid() or "custom CRS")
@@ -63,7 +62,7 @@ class QgisBackend:
         result = QgsGeometry(geom)
         code = result.translate(dx, dy)
         if not QgisBackend._success(code):
-            raise SplitError("A számítási origó eltolása sikertelen.")
+            raise SplitError(tr("Could not shift the calculation origin."))
         return result
 
     @staticmethod
@@ -72,15 +71,14 @@ class QgisBackend:
 
     def check_supported(self, geom):
         if self.empty(geom):
-            raise SplitError("Üres geometria.")
+            raise SplitError(tr("Empty geometry."))
         if geom.type() != POLYGON_TYPE:
-            raise SplitError("Csak poligon- vagy multipoligon-geometria dolgozható fel.")
+            raise SplitError(tr("Only polygon and multipolygon features are supported."))
         wkb = geom.wkbType()
         if QgsWkbTypes.hasZ(wkb) or QgsWkbTypes.hasM(wkb):
-            raise SplitError("Ez a változat 2D poligonokat kezel. A Z/M-adatok csendes elvesztése helyett "
-                             "leállt a feldolgozás; készíts kifejezetten 2D munkamásolatot.")
+            raise SplitError(tr("Only 2D polygons are supported. Create a 2D working copy to avoid silently discarding Z or M values."))
         if QgsWkbTypes.isCurvedType(wkb):
-            raise SplitError("Íves geometria nem dolgozható fel közvetlenül; készíts szakaszos 2D munkamásolatot.")
+            raise SplitError(tr("Convert curves to straight segments in a 2D working copy first."))
 
     @staticmethod
     def valid(geom):
@@ -104,10 +102,10 @@ class QgisBackend:
     def make_valid(self, geom):
         repaired = geom.makeValid()
         if self.empty(repaired):
-            raise SplitError("A geometriajavítás nem adott poligont: " + repaired.lastError())
+            raise SplitError(tr("Geometry repair returned no polygon: ") + repaired.lastError())
         polygons = self.components(repaired)
         if not polygons:
-            raise SplitError("A javítás után csak pont-/vonalgeometria maradt.")
+            raise SplitError(tr("Only points or lines remained after repair."))
         return self.union(polygons)
 
     @staticmethod
@@ -119,7 +117,7 @@ class QgisBackend:
         """All original rings of a single polygon, in source coordinates."""
         polygons = self.components(geom)
         if len(polygons) != 1:
-            raise SplitError("Az ágkezelés egy összefüggő poligont vár.")
+            raise SplitError(tr("Branch handling requires one connected polygon."))
         return [[(float(p.x()), float(p.y())) for p in ring]
                 for ring in polygons[0].asPolygon()]
 
@@ -138,7 +136,7 @@ class QgisBackend:
     def intersection(self, a, b):
         result = a.intersection(b)
         if result.lastError():
-            raise SplitError("Geometriai metszethiba: " + result.lastError())
+            raise SplitError(tr("Geometry intersection failed: ") + result.lastError())
         return self.union(self.components(result))
 
     @staticmethod
@@ -165,13 +163,13 @@ class QgisBackend:
             return QgsGeometry(geoms[0])
         merged = QgsGeometry.unaryUnion(geoms)
         if merged.isNull() or merged.lastError():
-            raise SplitError("Poligon-egyesítési hiba: " + merged.lastError())
+            raise SplitError(tr("Polygon union failed: ") + merged.lastError())
         return merged
 
     def difference(self, a, b):
         result = a.difference(b)
         if result.lastError():
-            raise SplitError("Geometriai különbségképzési hiba: " + result.lastError())
+            raise SplitError(tr("Geometry difference failed: ") + result.lastError())
         return result
 
     @staticmethod
@@ -217,8 +215,8 @@ class QgisBackend:
         clip = QgsGeometry.fromPolygonXY([ring])
         below = geom.intersection(clip)
         if below.lastError():
-            raise SplitError("Vágási metszethiba: " + below.lastError())
+            raise SplitError(tr("Cut intersection failed: ") + below.lastError())
         above = geom.difference(clip)
         if above.lastError():
-            raise SplitError("Vágási különbséghiba: " + above.lastError())
+            raise SplitError(tr("Cut difference failed: ") + above.lastError())
         return self.union(self.components(below)), self.union(self.components(above))

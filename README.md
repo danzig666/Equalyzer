@@ -4,11 +4,11 @@ Equalyzer is a QGIS Python plugin that splits selected polygon features into par
 
 ![Equalyzer animation showing a parcel split into four equal parts along a chosen direction](docs/split.gif)
 
-**Version 1.6.3** · [Download the QGIS plugin](https://github.com/danzig666/Equalyzer/releases/download/v1.6.3/Equalyzer_1.6.3.zip) · [Changelog](CHANGELOG.md)
+**Version 1.6.4** · [Download the QGIS plugin](https://github.com/danzig666/Equalyzer/releases/download/v1.6.4/Equalyzer_1.6.4.zip) · [Changelog](CHANGELOG.md)
 
 **Tested on Windows with QGIS Desktop 4.4.0 (Auckland).** Both splitting tools passed automated desktop checks in English and Hungarian QGIS. See [Tests](#tests) for coverage and results.
 
-The plugin interface is in Hungarian. See the [Hungarian guide](README_HU.txt).
+**Language** — Equalyzer uses Hungarian when the QGIS interface is Hungarian and English for all other interface languages. Restart QGIS after changing its language. QGIS controls regional number formatting and unit labels. See the [Hungarian guide](README_HU.txt).
 
 ## One parcel, two ways to split it
 
@@ -19,7 +19,7 @@ Both examples use the same 9,600 m² parcel in EPSG:23700 and a horizontal direc
 | ![Four 2,400 square metre parts](docs/count-map.png) | ![Four 2,000 square metre parts and a gold 1,600 square metre remainder](docs/area-map.png) |
 | Four equal parts of 2,400 m². | Four full parts and one 1,600 m² remainder in gold. |
 
-The diagrams use the computed boundaries. The screenshots below show the actual QGIS 4.4.0 previews with labels translated into English for this guide. Select a row to highlight the corresponding part on the map.
+The diagrams use the computed boundaries. The screenshots below show the English Equalyzer dialogs captured directly in QGIS Desktop 4.4.0. Select a row to highlight the corresponding part on the map.
 
 | Equal parts preview | Target area preview |
 |---|---|
@@ -35,7 +35,7 @@ No extra Python packages are needed to use the plugin.
 
 ## Installation
 
-1. Download `Equalyzer_1.6.3.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
+1. Download `Equalyzer_1.6.4.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
 2. In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**, pick the zip (no need to unpack it).
 3. Restart QGIS after upgrading so the new Python modules are loaded instead of the old ones.
 
@@ -100,7 +100,7 @@ The output keeps the source attributes and adds these diagnostic fields (renamed
 
 ## Tests
 
-On **QGIS Desktop 4.4.0 for Windows**, all 31 native tests in this repository passed in both English and Hungarian, with no skips. The [Windows test report](tests/reports/qgis_4_4_windows.txt) includes two additional checks that used the toolbar, drew the direction line on the map, highlighted a preview row and clicked **Apply**.
+On **QGIS Desktop 4.4.0 for Windows**, [all 31 native tests passed](tests/reports/languages_1_6_4.txt) in English, Hungarian and German with no skips. German QGIS exercised the English fallback. The [Windows test report](tests/reports/qgis_4_4_windows.txt) includes two additional checks that used the toolbar, drew the direction line on the map, highlighted a preview row and clicked **Apply**.
 
 | Mode | Source CRS | Result |
 |---|---|---|

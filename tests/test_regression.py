@@ -344,6 +344,8 @@ class Color:
     def setAlpha(self,alpha): self.alpha=alpha
 class Item:
     def __init__(self,text): self.text=text; self.values={}
+    def setToolTip(self, text): self.tooltip = text
+    def setTextAlignment(self, alignment): self.alignment = alignment
     def setData(self,role,value): self.values[role]=value
     def data(self,role): return self.values.get(role)
 class Table:
@@ -397,7 +399,7 @@ def dialog_double():
              QgsProject=types.SimpleNamespace(instance=lambda:None),QTableWidgetItem=Item,
              POLYGON_TYPE='polygon',WARNING='warning',PALETTE=['blue','green','red'],
              QgsCoordinateReferenceSystem=lambda crs:crs)
-    names={'_clear_highlight','_selected_part_index','_table_selection_changed','_clear_bands',
+    names={'_preview_number','_clear_highlight','_selected_part_index','_table_selection_changed','_clear_bands',
            '_invalidate','_clear_preview_only','_clear_side','_render_preview','_map_crs_changed','_backend_args'}
     cls=compile_methods(ROOT/'polygon_splitter.py','SplitPreviewDialog',names,env)
     d=cls(); d.canvas=Canvas(); d.closed=False; d.highlight_band=None; d._highlighted_index=None
@@ -411,6 +413,22 @@ def dialog_double():
 
 
 class HighlightTests(unittest.TestCase):
+    def test_preview_area_formatting(self):
+        number = dialog_double()._preview_number
+        self.assertEqual(number(2400.000007), "2400.00")
+        self.assertEqual(number(-0.000007, True), "≈0.00")
+        self.assertEqual(number(-0.0, True), "0.00")
+        self.assertEqual(number(0.1251, True), "+0.13")
+        self.assertEqual(number(-0.1251, True), "-0.13")
+        self.assertEqual(float(number(1e-8)), 1e-8)
+
+    def test_preview_tooltips_keep_unrounded_values(self):
+        d = dialog_double()
+        part = d.result.parts[0]
+        for col, value in enumerate((part.area, part.target_area, part.area_error), 1):
+            self.assertEqual(d.table.item(0, col).tooltip, repr(float(value)) + " m²")
+        self.assertEqual(d.table.item(0, 1).text, "45000.00")
+
     def tearDown(self): Band.fail=False
     def test_table_click_highlights_corresponding_part(self):
         d=dialog_double(); d.table.selectRow(1)

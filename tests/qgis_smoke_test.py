@@ -382,6 +382,18 @@ class QgisTests(unittest.TestCase):
             # Exercise an actual table mouse click, not just direct selection.
             dialog.show()
             QgsApplication.processEvents()
+            table = dialog.table
+            self.assertTrue(table.verticalHeader().isHidden())
+            self.assertEqual(table.item(0, 1).text(), "45000.00")
+            self.assertEqual(float(table.item(0, 1).toolTip().split()[0]),
+                             dialog.result.parts[0].area)
+            heights = []
+            for width, height in ((460, 530), (760, 820)):
+                dialog.resize(width, height)
+                QgsApplication.processEvents()
+                self.assertLessEqual(abs(table.horizontalHeader().length() - table.viewport().width()), 1)
+                heights.append(table.height())
+            self.assertGreater(heights[1], max(200, heights[0]))
             rect=dialog.table.visualItemRect(dialog.table.item(0,0))
             QTest.mouseClick(dialog.table.viewport(),qt_enum(Qt,"MouseButton","LeftButton"),
                              pos=rect.center())

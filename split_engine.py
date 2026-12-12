@@ -19,7 +19,7 @@ from typing import Any, Callable, List, Optional, Tuple
 import math
 import time
 
-VERSION = "1.6.4"
+VERSION = "1.6.5"
 MAX_PARTS = 10000
 MAX_TOTAL_PARTS = 50000
 RELATIVE_AREA_TOLERANCE = 1e-7

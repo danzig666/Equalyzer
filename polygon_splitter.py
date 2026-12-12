@@ -278,6 +278,19 @@ class SplitTask(QgsTask):
             callback(self, success)
 
 
+class _TargetAreaInput(QDoubleSpinBox):
+    """Keep up to eight decimals while hiding redundant trailing zeros."""
+
+    def textFromValue(self, value):
+        text = super().textFromValue(value)
+        zero = self.locale().zeroDigit()
+        for _ in range(self.decimals() - 2):
+            if not text.endswith(zero):
+                break
+            text = text[:-1]
+        return text
+
+
 class SplitPreviewDialog(QDialog):
     def __init__(self, plugin, layer, mode):
         super().__init__(plugin.iface.mainWindow())
@@ -338,16 +351,17 @@ class SplitPreviewDialog(QDialog):
         self.setWindowTitle("Equalyzer – " + (tr("Target area split") if self.mode == "area"
                                              else tr("Equal parts split")))
         self.setWindowIcon(QIcon(self.plugin.icon_path(self.mode)))
-        self.resize(540, 640)
+        self.resize(570, 600)
         self.setMinimumWidth(460)
         layout = QVBoxLayout(self)
+        layout.setSpacing(6)
         self.info = QLabel()
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
         self.parameters = QGroupBox(tr("Split parameters"))
         form = QFormLayout(self.parameters)
         if self.mode == "area":
-            self.value = QDoubleSpinBox()
+            self.value = _TargetAreaInput()
             self.value.setDecimals(8)
             self.value.setRange(1e-8, 1e15)
             self.value.setValue(self._setting(self._value_setting, 1000.0, float))
@@ -380,10 +394,13 @@ class SplitPreviewDialog(QDialog):
         line.addWidget(self.side_button)
         direction_layout.addLayout(line)
         self.side_status = QLabel(tr("Default starting side"))
-        direction_layout.addWidget(self.side_status)
+        side_row = QHBoxLayout()
+        self.side_status.setWordWrap(True)
+        side_row.addWidget(self.side_status, 1)
         clear_side = QPushButton(tr("Clear starting side"))
         clear_side.clicked.connect(self._clear_side)
-        direction_layout.addWidget(clear_side)
+        side_row.addWidget(clear_side)
+        direction_layout.addLayout(side_row)
         layout.addWidget(self.map_group)
         self.status = QLabel(tr("Preview is optional. The source layer stays unchanged."))
         self.status.setWordWrap(True)
@@ -401,10 +418,15 @@ class SplitPreviewDialog(QDialog):
         self.table.setSortingEnabled(False)
         self.table.itemSelectionChanged.connect(self._table_selection_changed)
         self.table.setToolTip(tr("Click a row or use the arrow keys to highlight a part on the map."))
-        self.table.horizontalHeader().setSectionResizeMode(qt_enum(QHeaderView, "ResizeMode", "ResizeToContents"))
-        self.table.setMaximumHeight(200)
+        self.table.verticalHeader().hide()  # Part already identifies the row.
+        header = self.table.horizontalHeader()
+        header.setMinimumSectionSize(72)
+        header.setSectionResizeMode(qt_enum(QHeaderView, "ResizeMode", "Stretch"))
+        for column in (0, 4):
+            header.setSectionResizeMode(column, qt_enum(QHeaderView, "ResizeMode", "ResizeToContents"))
+        self.table.setMinimumHeight(header.sizeHint().height() + 2 * self.table.verticalHeader().defaultSectionSize() + 4)
         self.table.hide()
-        layout.addWidget(self.table)
+        layout.addWidget(self.table, 1)
         self.selection_info = QLabel(tr("Click a row to highlight a part on the map."))
         self.selection_info.setWordWrap(True)
         self.selection_info.hide()
@@ -420,13 +442,14 @@ class SplitPreviewDialog(QDialog):
         self.stop_button.clicked.connect(self._stop_task)
         self.stop_button.hide()
         row.addWidget(self.stop_button)
-        layout.addLayout(row)
+        row.addStretch(1)
         box = QDialogButtonBox()
         self.apply_button = box.addButton(tr("Apply"), qt_enum(QDialogButtonBox, "ButtonRole", "ActionRole"))
         self.apply_button.clicked.connect(self._apply)
         cancel = box.addButton(tr("Close"), qt_enum(QDialogButtonBox, "ButtonRole", "RejectRole"))
         cancel.clicked.connect(self.reject)
-        layout.addWidget(box)
+        row.addWidget(box)
+        layout.addLayout(row)
         self.value.valueChanged.connect(self._invalidate)
         self.precision.valueChanged.connect(self._invalidate)
         self.repair.toggled.connect(self._invalidate)
@@ -449,8 +472,8 @@ class SplitPreviewDialog(QDialog):
             if not math.isfinite(total):
                 raise SplitError(tr("Total area must be finite."))
             crs_name = self.source_crs.authid() or self.source_crs.description() or tr("custom CRS")
-            text = (tr("Selected features: {} · Total area: {:.4f} {}\nPlanar measurement in the source CRS ({}).\nSelection captured when this dialog opened.")).format(
-                        len(self.features), total, self.unit, crs_name)
+            text = (tr("Selected features: {} · Total area: {} {}\nPlanar measurement in the source CRS ({}).\nSelection captured when this dialog opened.")).format(
+                        len(self.features), self._preview_number(total), self.unit, crs_name)
             if self.source_crs.authid() == "EPSG:3857":
                 text += (tr("\nWeb Mercator can severely distort areas. Export the source to a suitable local or equal-area CRS for accurate splits."))
             if self.mode == "area":
@@ -514,7 +537,8 @@ class SplitPreviewDialog(QDialog):
             band.setToGeometry(geometry, None)
             band.show()
             self._highlighted_index = index
-            self.selection_info.setText(tr("Highlighted part {} · {:.8f} {}").format(index + 1, part.area, self.unit))
+            self.selection_info.setText(tr("Highlighted part {} · {} {}").format(
+                index + 1, self._preview_number(part.area), self.unit))
         except Exception as exc:
             self._clear_highlight()
             self.plugin.log(tr("Could not highlight the selected part: ") + str(exc), WARNING)
@@ -651,6 +675,19 @@ class SplitPreviewDialog(QDialog):
             self.plugin.log(traceback.format_exc(), CRITICAL)
             QMessageBox.critical(self, "Equalyzer", str(exc))
 
+    @staticmethod
+    def _preview_number(value, difference=False):
+        # Never round a small positive area to zero or display negative zero.
+        if value == 0:
+            return "0.00"
+        if abs(value) < 0.01:
+            if difference:
+                return "≈0.00" if abs(value) < 0.005 else format(value, "+.2f")
+            return "{:.3g}".format(value)
+        if abs(value) >= 1e9:
+            return format(value, "+.4g" if difference else ".4g")
+        return format(value, "+.2f" if difference else ".2f")
+
     def _render_preview(self):
         selected_index = self._selected_part_index()
         self._clear_bands()
@@ -681,12 +718,17 @@ class SplitPreviewDialog(QDialog):
             self.table.setRowCount(min(limit, len(parts)))
             for index, part in enumerate(parts[:limit]):
                 method = {"parallel": tr("Parallel"), "parallel_local": tr("Parallel · local"), "unchanged": tr("Unchanged")}[part.method]
-                values = [str(index + 1), "{:.8f}".format(part.area), "{:.8f}".format(part.target_area),
-                          "{:+.8f}".format(part.area_error), method]
+                numbers = (part.area, part.target_area, part.area_error)
+                values = [str(index + 1), self._preview_number(part.area),
+                          self._preview_number(part.target_area),
+                          self._preview_number(part.area_error, difference=True), method]
                 for col, text in enumerate(values):
                     item = QTableWidgetItem(text)
                     if col == 0:
                         item.setData(qt_enum(Qt, "ItemDataRole", "UserRole"), index)
+                    if 1 <= col <= 3:
+                        item.setToolTip(repr(float(numbers[col - 1])) + " " + self.unit)
+                    item.setTextAlignment(qt_enum(Qt, "AlignmentFlag", "AlignCenter"))
                     self.table.setItem(index, col, item)
             if selected_index is not None and selected_index < self.table.rowCount():
                 self.table.selectRow(selected_index)

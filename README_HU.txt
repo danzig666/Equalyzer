@@ -1,4 +1,4 @@
-Equalyzer 1.6.4 – helyi, párhuzamos poligonfelosztás
+Equalyzer 1.6.5 – helyi, párhuzamos poligonfelosztás
 ==================================================
 Az Equalyzer mindkét felosztási módját ellenőriztük Windows alatt a
 QGIS Desktop 4.4.0 (Auckland) magyar és angol felületén. Magyar nyelvű QGIS-ben
@@ -7,7 +7,7 @@ módosítása után indítsd újra a QGIS-t.
 
 Telepítés és használat
 ---------------------
-QGIS bővítménykezelő → Telepítés ZIP-ből → Equalyzer_1.6.4.zip.
+QGIS bővítménykezelő → Telepítés ZIP-ből → Equalyzer_1.6.5.zip.
 Nem kell előre kicsomagolni. Frissítés után indítsd újra a QGIS-t, hogy a
 korábbi Python-modulok helyett biztosan az új változat töltődjön be.
 A csomag egyetlen Equalyzer pluginmappát tartalmaz.
@@ -18,6 +18,15 @@ kijelölése nem kötelező. Előnézet után a táblázat egy sorára kattintva
 megfelelő rész kiemelést kap. Az Alkalmazás az ellenőrzött geometriákat
 új, ideiglenes rétegbe írja; megtartásához mentsd például GeoPackage-be.
 Az eredeti réteg geometriája és attribútumai nem változnak.
+
+Mi új az 1.6.5-ben?
+-------------------
+- Az előnézeti táblázat kitölti az ablak szélességét, és az ablakkal együtt nő.
+- A sorszám csak egyszer jelenik meg. Az összetartozó gombok egymás mellé kerültek.
+- Az értékek általában két tizedesjeggyel látszanak. A ≈0.00 jelzés nullára
+  kerekített, de nem nulla eltérést jelent. A pontos érték az egérmutatóval
+  a cellára állva olvasható. A célterület továbbra is nyolc tizedesjegyig adható meg.
+- A számítás és az eredményréteg pontossága változatlan.
 
 Mi új az 1.6.4-ben?
 -------------------

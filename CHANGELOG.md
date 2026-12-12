@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.5
+
+- Let the preview table fill the available width and grow with the dialog.
+- Remove duplicate row numbers and bring the starting-side controls and action buttons closer together.
+- Show areas to two decimals by default, keep tiny areas visible and show unrounded values on hover.
+- Hide redundant zeros in the target field while retaining eight decimal places of input precision.
+- Refresh the English screenshots and test both layouts in English and Hungarian QGIS.
+
 ## 1.6.4
 
 - Use Hungarian when the QGIS interface is Hungarian and English for every other QGIS language.

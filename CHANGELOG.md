@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.3
+
+- Show how to split a parcel with an animated walkthrough, two worked examples and QGIS screenshots.
+- Document Windows QGIS Desktop 4.4.0 testing in the English and Hungarian guides.
+- Fix the native tests for localized area labels, including Hungarian `láb²` and English `ft²`.
+
+The splitting algorithm and area tolerances are unchanged.
+
 ## 1.6.2
 
 - Turn off the experimental flag in the QGIS plugin metadata.

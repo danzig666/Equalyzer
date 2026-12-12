@@ -1,8 +1,8 @@
 Equalyzer 1.6.2 – helyi, párhuzamos poligonfelosztás
 ==================================================
-A felosztómotor tesztjei natív QGIS 3.40.6 alatt (Debian, WSL) és
-Windows alatt Shapely használatával futottak. A Windows asztali QGIS
-alkalmazásban történő ellenőrzés még hátravan.
+Az Equalyzer mindkét felosztási módját ellenőriztük Windows alatt a
+QGIS Desktop 4.4.0 (Auckland) magyar és angol felületén. A bővítmény
+saját kezelőfelülete mindkét esetben magyar.
 
 Telepítés és használat
 ---------------------
@@ -60,7 +60,8 @@ mesterséges összekötő sáv vagy irányváltó beállítás. A kezdőoldal pr
 az ágkezelés a másik oldalról is kereshet, de más vágásszöget soha nem használ.
 
 A területmérés kizárólag síkbeli: QgsGeometry.area(), a forrásréteg saját
-koordinátaegységének négyzetében. EOV esetén m², láb alapú rétegen ft².
+koordinátaegységének négyzetében. EOV esetén az egység m². Láb alapú
+rétegen a magyar QGIS láb², az angol QGIS ft² jelölést használ.
 A projekt ellipszoidja, területegysége és megjelenítési vetülete ezt nem
 befolyásolja. Nincs más mérési opció. Fok alapú forrást előbb valóban
 exportálni kell megfelelő síkbeli vetületbe; a térkép vetületének átállítása
@@ -123,11 +124,28 @@ Alkalmazás viszont minden kiszámolt részt kezel.
 
 Tesztek és futtatási környezet
 -----------------------------
-A tests/reports mappában a ténylegesen lefuttatott tesztek naplója található.
-A két QGIS nélküli regressziós csomag ugyanazt a termelési számítási kódot
-használja Shapely/GEOS geometriákkal. A kiemelés és az eredeti mérőadapter
-metódusait helyettesítő QGIS/Qt objektumokkal is ellenőrzik.
-A különálló natív QGIS-tesztek a valódi geometriai műveleteket is ellenőrzik.
+A QGIS Desktop 4.4.0 windowsos változatán a tároló mind a 31 natív tesztje
+sikeresen lefutott magyar és angol felületen is. A hat vetületi rendszerben
+vizsgált 144 szintetikus esetből 132 a várt felosztást adta, 12 lehetetlen
+felosztást pedig helyesen elutasított a program. A teszt a fok alapú
+források elutasítását és egy elforgatott poligon öt eltolását is ellenőrzi.
+
+Az asztali alkalmazásban az eszköztárból indítottuk a felosztást,
+megrajzoltuk az irányvonalat, majd az előnézetben kijelöltünk egy sort
+és az Alkalmazás gombra kattintottunk.
+- Darabszám szerint EOV-ban (EPSG:23700) négy, egyenként 2400 m²-es rész készült.
+- Célterület szerint az EPSG:2263 vetületben négy teljes rész és egy maradék készült.
+Mindkét eredmény megegyezett az előnézettel. A forrás geometriája és
+attribútumai változatlanok maradtak. A futtatási napló a tárolóban
+a tests/reports/qgis_4_4_windows.txt fájlban található.
+
+Az 1.6.2-es ZIP-ben lévő teszt az angol ft² feliratot várja, ezért a
+magyar láb² jelölésnél tévesen hibát jelezhet. A tárolóban javított teszt
+az egységet és a QGIS nyelvének megfelelő feliratot is ellenőrzi.
+A területszámítás változatlan.
+
+A korábbi tesztek QGIS 3.40.6 alatt (Debian, WSL), illetve Windows alatt
+Shapely/GEOS használatával futottak. A naplók a tests/reports mappában vannak.
 
 A bővített tesztcsaládok között vannak többágú/fésűs, U-, H-alakú, egy- és
 kétlyukú poligonok, többtagú bemenetek, eltérő szögek és koordinátaléptékek,

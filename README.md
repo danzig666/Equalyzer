@@ -4,12 +4,13 @@ Equalyzer is a QGIS Python plugin that splits selected polygon features into par
 
 Version 1.6.2 is a standard QGIS plugin release. It uses the same splitting algorithm as 1.6.1. See the [changelog](CHANGELOG.md).
 
-> The splitting engine has been tested with native QGIS 3.40.6 on Debian under WSL and with Shapely on Windows. The Windows QGIS desktop application remains unverified. See [Tests](#tests).
-> The user interface is currently in Hungarian; a detailed Hungarian guide is in [`README_HU.txt`](README_HU.txt).
+**Tested on Windows with QGIS Desktop 4.4.0 (Auckland).** Both splitting tools passed automated desktop checks in English and Hungarian QGIS. See [Tests](#tests) for coverage and results.
+
+The plugin interface is in Hungarian. See the [Hungarian guide](README_HU.txt).
 
 ## Requirements
 
-- QGIS 3.16 or newer (metadata allows loading up to 4.99)
+- QGIS 3.16–4.99 is the loading range declared in the plugin metadata. See [Tests](#tests) for the versions tested.
 - A polygon or multipolygon vector layer in a **projected** CRS
 - 2D polygons with straight segments (Z/M and curved geometries are not silently converted)
 
@@ -82,7 +83,18 @@ The output keeps the source attributes and adds these diagnostic fields (renamed
 
 ## Tests
 
-`tests/reports` contains logs of the test runs. The QGIS-free regression suites run the production engine with Shapely/GEOS geometries (Shapely is only needed for these):
+On **QGIS Desktop 4.4.0 for Windows**, all 31 native tests in this repository passed in both English and Hungarian, with no skips. The [Windows test report](tests/reports/qgis_4_4_windows.txt) includes two additional checks that used the toolbar, drew the direction line on the map, highlighted a preview row and clicked **Apply**.
+
+| Mode | Source CRS | Result |
+|---|---|---|
+| Equal parts | EPSG:23700 (EOV) | Four parts of 2,400 m² each |
+| Target area | EPSG:2263 (New York Long Island, US survey feet) | Four full parts and one remainder |
+
+In both checks the output matched the preview. The source layer's geometry and attributes stayed unchanged.
+
+QGIS localizes unit labels. The test bundled in the 1.6.2 ZIP expects `ft²` and can report a failure for the Hungarian label `láb²`. The current test checks the CRS unit and its localized label. The area calculations are unchanged.
+
+Earlier runs covered [native QGIS 3.40.6 on Debian under WSL](tests/reports/native_qgis_log.txt) and [Shapely/GEOS on Windows](tests/reports/release_verification.json). Only the QGIS-free regression suites require Shapely. Run them from the parent of the `Equalyzer` directory.
 
 ```bash
 python -m Equalyzer.tests.test_regression
@@ -90,14 +102,14 @@ python -m Equalyzer.tests.test_branches
 python -m Equalyzer.tests.test_precision
 ```
 
-Native QGIS smoke test, from the QGIS Python console:
+To run the native suite, enter these commands in the QGIS Python console.
 
 ```python
 from Equalyzer.tests.qgis_smoke_test import run
 run(iface)
 ```
 
-The smoke test restores saved plugin and project settings and does not write to source layers. It includes 144 synthetic requests in EPSG 23700, 32634, 3035, 3857, 32118 and 2263, including expected rejections. It also checks two geographic source CRSs and five small translations of a rotated polygon. The [fixture guide](tests/data/README.md) describes the cases.
+The suite restores saved plugin and project settings and leaves source layers untouched. The [144 synthetic requests](tests/data/README.md) cover EPSG:23700, 32634, 3035, 3857, 32118 and 2263. Of these, 132 produced the expected partitions and 12 were correctly rejected. The suite also checks rejection of geographic sources (EPSG:4326 and 4258) and repeats a rotated polygon cut after five small translations.
 
 ## License
 

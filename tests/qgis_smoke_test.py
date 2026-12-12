@@ -54,6 +54,12 @@ def split(wkt=RECT, mode="count", value=3, angle=0, crs=None, attributes=()):
 
 
 class QgisTests(unittest.TestCase):
+    def assert_area_unit(self, backend, unit):
+        # QGIS translates the abbreviation, e.g. "ft" becomes "láb" in Hungarian.
+        expected = qgis_enum("DistanceUnit", unit, QgsUnitTypes, "Distance" + unit)
+        self.assertEqual(backend.distance_unit, expected)
+        self.assertEqual(backend.unit_abbrev, QgsUnitTypes.toAbbreviatedString(expected) + "²")
+
     def test_native_synthetic_projected_cases(self):
         path = Path(__file__).parent / "data" / "crs_cases.json"
         fixtures = json.loads(path.read_text(encoding="utf-8"))
@@ -215,7 +221,7 @@ class QgisTests(unittest.TestCase):
 
     def test_native_area_is_raw_source_geometry_area(self):
         r,b,_=split()
-        self.assertEqual(b.unit_abbrev,"m²")
+        self.assert_area_unit(b, "Meters")
         self.assertEqual(b.area(QgsGeometry.fromWkt(RECT)),135000.0)
         for part in r.parts:
             self.assertEqual(part.area,part.geometry.area())
@@ -227,7 +233,7 @@ class QgisTests(unittest.TestCase):
             project.setEllipsoid("GRS80")
             project.setAreaUnits(qgis_enum("AreaUnit","Hectares",QgsUnitTypes,"AreaHectares"))
             r,b,_=split(mode="area",value=40000)
-            self.assertEqual(b.unit_abbrev,"m²")
+            self.assert_area_unit(b, "Meters")
             self.assertEqual(len(r.parts),4)
             self.assertLess(abs(r.parts[-1].area-15000),.005)
         finally:
@@ -239,7 +245,7 @@ class QgisTests(unittest.TestCase):
         crs=QgsCoordinateReferenceSystem()
         self.assertTrue(crs.createFromProj("+proj=aeqd +lat_0=47 +lon_0=21 +datum=WGS84 +units=ft +no_defs"))
         b=backend(crs)
-        self.assertEqual(b.unit_abbrev,"ft²")
+        self.assert_area_unit(b, "Feet")
         self.assertEqual(b.area(QgsGeometry.fromWkt("POLYGON ((0 0,10 0,10 10,0 10,0 0))")),100.0)
 
     def test_native_removed_options_cannot_be_passed(self):
@@ -348,8 +354,8 @@ class QgisTests(unittest.TestCase):
         try:
             dialog=SplitPreviewDialog(plugin,source,"count")
             dialog.direction_points=((0,0),(1,0))
-            dialog.result,_,_=split()
-            dialog.unit="m²"
+            dialog.result,b,_=split()
+            dialog.unit=b.unit_abbrev
             dialog._render_preview()
             self.assertEqual(len(dialog.bands),3)
             self.assertFalse(hasattr(dialog,"measurement"))

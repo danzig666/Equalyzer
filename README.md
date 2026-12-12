@@ -2,9 +2,9 @@
 
 Equalyzer is a QGIS Python plugin that splits selected polygon features into parts of a given target area, or into a requested number of equal-area parts, using straight cuts that are strictly parallel to a direction line you draw.
 
-Version 1.6.1 improves the handling of holes, multipart features and rounding at the requested area. It keeps straight, parallel cuts throughout the search. See the [bullet-point changelog](CHANGELOG.md).
+Version 1.6.2 is a standard QGIS plugin release. It uses the same splitting algorithm as 1.6.1. See the [changelog](CHANGELOG.md).
 
-> **Experimental release.** Tested with native QGIS 3.40.6 on Debian under WSL and with Shapely on Windows. The Windows QGIS desktop application remains unverified. See [Tests](#tests).
+> The splitting engine has been tested with native QGIS 3.40.6 on Debian under WSL and with Shapely on Windows. The Windows QGIS desktop application remains unverified. See [Tests](#tests).
 > The user interface is currently in Hungarian; a detailed Hungarian guide is in [`README_HU.txt`](README_HU.txt).
 
 ## Requirements
@@ -17,7 +17,7 @@ No extra Python packages are needed to use the plugin.
 
 ## Installation
 
-1. Download `Equalyzer_1.6.1.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
+1. Download `Equalyzer_1.6.2.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
 2. In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**, pick the zip (no need to unpack it).
 3. Restart QGIS after upgrading so the new Python modules are loaded instead of the old ones.
 

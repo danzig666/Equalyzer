@@ -1,12 +1,12 @@
-Equalyzer 1.6.1 – helyi, párhuzamos poligonfelosztás
+Equalyzer 1.6.2 – helyi, párhuzamos poligonfelosztás
 ==================================================
-Kísérleti kiadás. A tesztek natív QGIS 3.40.6 alatt (Debian, WSL) és
+A felosztómotor tesztjei natív QGIS 3.40.6 alatt (Debian, WSL) és
 Windows alatt Shapely használatával futottak. A Windows asztali QGIS
 alkalmazásban történő ellenőrzés még hátravan.
 
 Telepítés és használat
 ---------------------
-QGIS bővítménykezelő → Telepítés ZIP-ből → Equalyzer_1.6.1.zip.
+QGIS bővítménykezelő → Telepítés ZIP-ből → Equalyzer_1.6.2.zip.
 Nem kell előre kicsomagolni. Frissítés után indítsd újra a QGIS-t, hogy a
 korábbi Python-modulok helyett biztosan az új változat töltődjön be.
 A csomag egyetlen Equalyzer pluginmappát tartalmaz.
@@ -17,6 +17,11 @@ kijelölése nem kötelező. Előnézet után a táblázat egy sorára kattintva
 megfelelő rész kiemelést kap. Az Alkalmazás az ellenőrzött geometriákat
 új, ideiglenes rétegbe írja; megtartásához mentsd például GeoPackage-be.
 Az eredeti réteg geometriája és attribútumai nem változnak.
+
+Mi új az 1.6.2-ben?
+-------------------
+- A QGIS-ben a bővítmény immár stabil kiadásként jelenik meg.
+- A felosztási algoritmus az 1.6.1-es verzióhoz képest változatlan.
 
 Mi új az 1.6.1-ben?
 -------------------

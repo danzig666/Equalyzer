@@ -2,7 +2,9 @@
 
 Equalyzer is a QGIS Python plugin that splits selected polygon features into parts of a given target area, or into a requested number of equal-area parts, using straight cuts that are strictly parallel to a direction line you draw.
 
-![Equalyzer animation showing a parcel split into four equal parts along a chosen direction](docs/split.gif)
+![Equalyzer splits a forked 12,000 m² parcel into six connected 2,000 m² parts using parallel cuts](docs/split.gif)
+
+The animation shows how a cut can stop at the edge of one arm. All five cuts follow the same direction, and each of the six parts stays connected.
 
 **Version 1.6.4** · [Download the QGIS plugin](https://github.com/danzig666/Equalyzer/releases/download/v1.6.4/Equalyzer_1.6.4.zip) · [Changelog](CHANGELOG.md)
 

@@ -160,7 +160,7 @@ class BranchTests(unittest.TestCase):
 
     def test_shared_remainder_with_local_cuts(self):
         g=translate(U,848000,247000)
-        r,b,_=compute(g,mode='area',value=1799.99)
+        r,b,_=compute(g,mode='area',value=1799.99,min_remainder=1)
         self.assertEqual(len(r.parts),4)
         self.assertTrue(r.statistics['branch_components'])
         for p in r.parts:

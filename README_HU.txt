@@ -97,12 +97,12 @@ poligononként. Az eredetileg különálló szigetek külön maradékot kaphatna
 A belső megoldási sorrendtől függetlenül a maradék az adott eredeti komponens
 részei után jelenik meg. Pontosan teljes célterületnél nincs maradékjelölés.
 
-Kis maradék (célterület módban): az 1 m²-nél kisebb maradék egyenletesen
-eloszlik a saját poligonja részei között, így minden rész kicsivel nagyobb lesz
-a célterületnél. 100 m² alatti célterületnél a határ a célterület 1%-a. Például
-egy 10 000,03 m²-es telekből 2500 m²-es céllal négy darab 2500,0075 m²-es rész
-lesz, 0,3 mm széles ötödik csík nélkül. Az egy célterületnél kisebb poligon
-mindig egyben marad.
+Legkisebb maradék (célterület módban, alapesetben kikapcsolva): az ennél
+kisebb maradék egyenletesen eloszlik a saját poligonja részei között, így
+minden rész kicsivel nagyobb lesz a célterületnél. Például egy 10 000,03 m²-es
+telekből 2500 m²-es céllal és 1 m²-es küszöbbel négy darab 2500,0075 m²-es
+rész lesz, 0,3 mm széles ötödik csík nélkül. Az egy célterületnél kisebb
+poligon mindig egyben marad.
 
 Ellenőrzés és numerikus kezelés
 ------------------------------

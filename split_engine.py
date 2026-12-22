@@ -24,7 +24,6 @@ MAX_PARTS = 10000
 MAX_TOTAL_PARTS = 50000
 RELATIVE_AREA_TOLERANCE = 1e-7
 MIN_NECK_METRES = 1e-3
-SMALL_REMAINDER_SQUARE_METRES = 1.0
 
 
 class SplitError(ValueError):
@@ -54,6 +53,8 @@ class SplitOptions:
     start_point: Optional[Tuple[float, float]] = None
     precision: int = 3
     repair_invalid: bool = True
+    # Area mode: share a smaller remainder among the full parts. 0 keeps every one.
+    min_remainder: float = 0.0
 
 
 @dataclass
@@ -164,7 +165,6 @@ class SplitEngine:
         self._floor = getattr(backend, "area_floor", 1e-7)
         self._neck = getattr(backend, "neck_width", MIN_NECK_METRES)
         self._neck_source = None
-        self._small_remainder = getattr(backend, "small_remainder", SMALL_REMAINDER_SQUARE_METRES)
         self._search_limit = 0
         self._search_guard = None
         self.branch_statistics = {}
@@ -180,6 +180,8 @@ class SplitEngine:
             raise SplitError(tr("Enter a whole number from 2 to 10,000 for the part count."))
         if not isinstance(o.precision, int) or not 1 <= o.precision <= 5:
             raise SplitError(tr("Search effort must be a whole number from 1 to 5."))
+        if isinstance(o.min_remainder, bool) or not math.isfinite(float(o.min_remainder)) or o.min_remainder < 0:
+            raise SplitError(tr("The smallest remainder must be zero or a positive finite number."))
         try:
             (x1, y1), (x2, y2) = o.direction
             if not all(math.isfinite(float(v)) for v in (x1, y1, x2, y2)):
@@ -284,10 +286,7 @@ class SplitEngine:
         areas = [self._area(g) for g in components]
         if self.o.mode == "area":
             target = float(self.o.value)
-            # Under 1 square metre a remainder is only a useless strip. The 1% cap
-            # keeps real remainders when the target itself is just a few square metres.
-            small = min(self._small_remainder, target / 100.0)
-            plans = [target_areas(a, target, self._floor, small) for a in areas]
+            plans = [target_areas(a, target, self._floor, float(self.o.min_remainder)) for a in areas]
             nominals = []
             for area, plan in zip(areas, plans):
                 # Only a shared remainder can exceed the tolerance without a part of its own.

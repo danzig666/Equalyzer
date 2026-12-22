@@ -51,7 +51,7 @@ No extra Python packages are needed to use the plugin.
    - **Split into N equal parts** – exactly N connected, equal-area parts per feature.
 3. Click two points on the map to draw the direction line. All new cut edges are parallel to it.
 4. Optionally pick a preferred starting side.
-5. Set the target area or the number of parts, and optionally the search thoroughness (1–5, default 3).
+5. Set the target area or the number of parts, and optionally the search thoroughness (1–5, default 3). In target area mode you can also set the smallest remainder to keep.
 6. Use **Preview** to inspect the result. Clicking a row (or moving with the arrow keys) in the result table highlights that part on the map.
 7. **Apply** writes the validated parts to a new temporary layer. Save it (e.g. to GeoPackage) to keep it. The source layer is never modified.
 
@@ -71,7 +71,7 @@ A long computation can be stopped with the cancel button.
 - Area is **planar only**: `QgsGeometry.area()` in the source layer's coordinate units squared (m² for metric CRSs, ft² for foot-based ones). Project ellipsoid, area units and map CRS have no effect. Geographic (degree-based) layers must first be exported to a suitable projected CRS – changing the map CRS is not enough.
 - **Count mode:** exactly N connected, equal-area parts per selected feature.
 - **Area mode:** full target-area parts plus at most one remainder per originally connected input polygon (separate islands may get their own remainder). Remainders are listed after the parts of their component. If the area divides exactly, there is no remainder.
-- **Small remainders** (area mode): a remainder below 1 m² is shared equally among the parts of its polygon, so each part gets slightly more than the target. For targets under 100 m² the limit is 1% of the target. For example, a 10,000.03 m² parcel with a 2,500 m² target gives four parts of 2,500.0075 m² instead of four full parts and a 0.3 mm wide strip. A polygon smaller than one target area always stays whole.
+- **Smallest remainder** (area mode, off by default): a remainder below this area is shared equally among the parts of its polygon, so each part gets slightly more than the target. For example, a 10,000.03 m² parcel with a 2,500 m² target and a 1 m² limit gives four parts of 2,500.0075 m² instead of four full parts and a 0.3 mm wide strip. A polygon smaller than one target area always stays whole.
 
 ### Validation
 

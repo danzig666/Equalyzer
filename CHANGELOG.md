@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Share remainders below 1 m² equally among the parts of their polygon in target area mode instead of cutting a hairline strip. For targets under 100 m² the limit is 1% of the target. Larger remainders are kept as before.
+- Add a "Smallest remainder" setting to target area mode. A remainder below it is shared equally among the parts of its polygon instead of becoming a hairline strip. It is off by default.
 - Reject parts whose two sides are joined only by a strip thinner than 1 mm. The area tolerance could hide such a strip and make an impossible split look successful. Narrow necks already present in the source polygon are still accepted.
 - Keep a correct local cut when rounding leaves zero-area debris beside it. Some rotated branching parcels were reported as impossible.
 

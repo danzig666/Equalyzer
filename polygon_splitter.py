@@ -311,6 +311,7 @@ class SplitPreviewDialog(QDialog):
         # Old targetArea values could be in project hectares, not native m².
         self._value_setting = ("targetAreaNative/" + QgsUnitTypes.encodeUnit(self.source_crs.mapUnits())
                                if mode == "area" else "partCount")
+        self._remainder_setting = "minRemainderNative/" + QgsUnitTypes.encodeUnit(self.source_crs.mapUnits())
         self.direction_points = None
         self.start_point = None
         self.active_tool = None
@@ -351,7 +352,7 @@ class SplitPreviewDialog(QDialog):
         self.setWindowTitle("Equalyzer – " + (tr("Target area split") if self.mode == "area"
                                              else tr("Equal parts split")))
         self.setWindowIcon(QIcon(self.plugin.icon_path(self.mode)))
-        self.resize(570, 600)
+        self.resize(570, 640 if self.mode == "area" else 600)
         self.setMinimumWidth(460)
         layout = QVBoxLayout(self)
         layout.setSpacing(6)
@@ -370,6 +371,15 @@ class SplitPreviewDialog(QDialog):
             self.value.setRange(2, 10000)
             self.value.setValue(self._setting(self._value_setting, 2, int))
         form.addRow(tr("Target area per part") if self.mode == "area" else tr("Parts per feature"), self.value)
+        if self.mode == "area":
+            self.min_remainder = _TargetAreaInput()
+            self.min_remainder.setDecimals(8)
+            self.min_remainder.setRange(0, 1e15)
+            self.min_remainder.setSpecialValueText(tr("Off"))
+            self.min_remainder.setValue(self._setting(self._remainder_setting, 0.0, float))
+            self.min_remainder.setToolTip(tr("A remainder below this area is shared equally among the parts of its polygon.\nEach part then gets slightly more than the target area.\nSet to 0 to keep every remainder as a separate part."))
+            self.min_remainder.valueChanged.connect(self._invalidate)
+            form.addRow(tr("Smallest remainder"), self.min_remainder)
         self.precision = QSpinBox()
         self.precision.setRange(1, 5)
         self.precision.setValue(self._setting("precision", 3, int))
@@ -478,6 +488,7 @@ class SplitPreviewDialog(QDialog):
                 text += (tr("\nWeb Mercator can severely distort areas. Export the source to a suitable local or equal-area CRS for accurate splits."))
             if self.mode == "area":
                 self.value.setSuffix(" " + self.unit)
+                self.min_remainder.setSuffix(" " + self.unit)
                 text += tr("\nFull target areas plus a possible remainder per island.")
             self.info.setText(text)
             self._valid_measurement = True
@@ -613,7 +624,8 @@ class SplitPreviewDialog(QDialog):
     def _options(self):
         return SplitOptions(mode=self.mode, value=self.value.value(), direction=self.direction_points,
                             start_point=self.start_point, precision=self.precision.value(),
-                            repair_invalid=self.repair.isChecked())
+                            repair_invalid=self.repair.isChecked(),
+                            min_remainder=self.min_remainder.value() if self.mode == "area" else 0.0)
 
     def _preview(self):
         if self.result is not None:
@@ -807,6 +819,8 @@ class SplitPreviewDialog(QDialog):
         self.settings.setValue("Equalyzer/precision", self.precision.value())
         self.settings.setValue("Equalyzer/" + self._value_setting, self.value.value())
         self.settings.setValue("Equalyzer/repairInvalid", self.repair.isChecked())
+        if self.mode == "area":
+            self.settings.setValue("Equalyzer/" + self._remainder_setting, self.min_remainder.value())
         if self.task is not None:
             self.task.callback = None
             self.task.cancel()

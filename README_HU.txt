@@ -102,7 +102,9 @@ Ellenőrzés és numerikus kezelés
 Ellenőrzésre kerül a darabszám, minden rész érvényessége, összefüggősége és
 területe, a teljes lefedés, a túlnyúlás, az átfedés, az eredeti külső/belső
 határ és az új osztóélek párhuzamossága. Az egyesített eredmény szigeteinek
-és belső lyukainak száma sem változhat meg.
+és belső lyukainak száma sem változhat meg. Nem számít összefüggőnek az a
+rész, amelyet a vágás után csak 1 mm-nél keskenyebb sáv tart össze. A
+forráspoligon saját keskeny nyakait a program elfogadja.
 
 A relatív részterületi tűrés 1e-7 (= 0,00001%). Apró területeknél korlátozott
 abszolút kerekítési tűrés is érvényesül; a pontos auditértékek az eredményréteg

@@ -23,6 +23,7 @@ VERSION = "1.6.5"
 MAX_PARTS = 10000
 MAX_TOTAL_PARTS = 50000
 RELATIVE_AREA_TOLERANCE = 1e-7
+MIN_NECK_METRES = 1e-3
 
 
 class SplitError(ValueError):
@@ -154,6 +155,8 @@ class SplitEngine:
         self._expected = 1
         self._preferred = self._validate_options()
         self._floor = getattr(backend, "area_floor", 1e-7)
+        self._neck = getattr(backend, "neck_width", MIN_NECK_METRES)
+        self._neck_source = None
         self._search_limit = 0
         self._search_guard = None
         self.branch_statistics = {}
@@ -200,6 +203,38 @@ class SplitEngine:
 
     def _tol(self, target):
         return area_tolerance(target, self._floor)
+
+    def _hairline(self, geom, source, margin=1.0):
+        """True if a cut left a part joined only by a hairline strip.
+
+        The area tolerance can hide a strip some nanometres wide, which makes two
+        separate pieces formally connected. Trim a thin margin off a TEST COPY and
+        see whether it falls apart. Output geometry is never buffered.
+        """
+        area = self._area(geom)
+        xs, ys = zip(*self.b.vertices(geom))
+        diagonal = math.hypot(max(xs) - min(xs), max(ys) - min(ys))
+        # A part can be thin as a whole, e.g. a small remainder. Compare the neck
+        # with the part's own mean width so such a part is not rejected.
+        trim = min(self._neck, area / diagonal / 100.0) * margin / 2.0
+
+        def lobes(polygon):
+            return [g for g in self.b.components(self.b.eroded(polygon, trim))
+                    if self._area(g) > area * 1e-3]
+
+        found = lobes(geom)
+        if len(found) < 2:
+            return False
+        if source is None:
+            return True
+        # A neck that is already in the source polygon was not made by a cut.
+        # Then its two sides also lie in different lobes of the trimmed source.
+        homes = set()
+        outer = lobes(source)
+        for lobe in found:
+            homes.add(max(range(len(outer)), key=lambda i: self._area(
+                self.b.intersection(outer[i], lobe))) if outer else None)
+        return len(homes) < len(found)
 
     def _prepare(self, feature, warnings):
         self._tick()
@@ -281,6 +316,7 @@ class SplitEngine:
                 for component_idx, (component, specs) in enumerate(zip(components, targets), 1):
                     self._tick()
                     local = False
+                    self._neck_source = component
                     try:
                         pieces = self._partition(component, specs, from_low, 0)
                     except _NoCut:
@@ -293,6 +329,7 @@ class SplitEngine:
                         # spikes over repeated source-coordinate GEOS overlays.
                         cx, cy = self.b.center(component)
                         working = self.b.translated(component, -cx, -cy)
+                        self._neck_source = working
                         original_options = self.o
                         if self.o.start_point is not None:
                             self.o = replace(self.o, start_point=(self.o.start_point[0]-cx,
@@ -400,6 +437,9 @@ class SplitEngine:
         if len(specs) == 1:
             if abs(self._area(geom) - specs[0][0]) > self._tol(specs[0][0]):
                 raise _NoCut()
+            # Slightly stricter than the final check, so roundoff cannot fail it.
+            if self._hairline(geom, self._neck_source, 1.1):
+                raise _NoCut()
             return [(geom, specs[0])]
         if depth > 64 or self.searches > self._search_limit:
             raise _NoCut()
@@ -481,6 +521,8 @@ class SplitEngine:
             self._tick()
             if self.b.empty(part.geometry) or not self.b.valid(part.geometry) or not self.b.single(part.geometry):
                 raise SplitError(tr("Part {} is not a valid connected polygon.").format(index))
+            if self._hairline(part.geometry, source):
+                raise SplitError(tr("Part {} is held together only by a hairline strip. No layer was created.").format(index))
             actual = self._area(part.geometry)
             target = part.target_area if part.is_remainder else nominal
             if (not math.isfinite(target) or target <= 0 or

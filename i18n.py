@@ -134,6 +134,7 @@ _HUNGARIAN = {
     "Expected {} parts but got {}.": "Hibás eredménydarabszám: {} helyett {}.",
     "Empty result.": "Üres eredmény.",
     "Part {} is not a valid connected polygon.": "A(z) {}. eredményrész nem érvényes, összefüggő poligon.",
+    "Part {} is held together only by a hairline strip. No layer was created.": "A(z) {}. eredményrészt csak egy hajszálvékony sáv tartja össze. Nem készült eredményréteg.",
     "Invalid target area or remainder flag.": "Hibás célterület vagy maradékjelölés.",
     "Part {} has a planar area error of {:.10g}, exceeding the tolerance of {:.10g}. No layer was created.": "A(z) {}. rész síkbeli területhibája túl nagy: {:.10g}; megengedett: {:.10g}. Nem készült eredményréteg.",
     "The union of the output parts is invalid.": "Az eredmény egyesített geometriája érvénytelen.",

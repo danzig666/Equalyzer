@@ -97,10 +97,10 @@ class GeosBackend:
         return self.union(self.components(geom.intersection(clip))), self.union(self.components(geom.difference(clip)))
 
 
-def compute(geometry=RECT, mode='count', value=3, angle=0, precision=3, start_point=None, repair=True, min_remainder=0.0):
+def compute(geometry=RECT, mode='count', value=3, angle=0, precision=3, start_point=None, repair=True):
     radians=math.radians(angle)
     direction=((0.0,0.0),(100*math.cos(radians),100*math.sin(radians)))
-    opts=SplitOptions(mode,value,direction,start_point,precision,repair,min_remainder)
+    opts=SplitOptions(mode,value,direction,start_point,precision,repair)
     backend=GeosBackend()
     before=geometry.wkb
     result=SplitEngine(backend,opts).compute([InputFeature(17,geometry,('kept',))])
@@ -117,15 +117,13 @@ class EngineTests(unittest.TestCase):
         for p,want in zip(result.parts,[40000,40000,40000,15000]):
             self.assertAlmostEqual(p.area,want,delta=area_tolerance(want))
         self.assertEqual([p.is_remainder for p in result.parts],[False,False,False,True])
-    def test_tiny_remainder_preserved(self):
-        r,_,_=compute(box(0,0,10,10),mode='area',value=99.95)
+    def test_real_remainder_preserved(self):
+        r,_,_=compute(box(0,0,10,10),mode='area',value=98.5)
         self.assertEqual(len(r.parts),2)
-        self.assertAlmostEqual(r.parts[-1].area,.05,delta=5e-8)
+        self.assertAlmostEqual(r.parts[-1].area,1.5,delta=area_tolerance(1.5))
     def test_small_remainder_is_shared_equally(self):
         source=box(0,0,100,100.0003)  # 0.03 square metres over four parts of 2,500
-        kept,_,_=compute(source,mode='area',value=2500)
-        self.assertEqual([p.is_remainder for p in kept.parts],[False]*4+[True])
-        r,_,_=compute(source,mode='area',value=2500,min_remainder=1)
+        r,b,o=compute(source,mode='area',value=2500)
         self.assertEqual(len(r.parts),4)
         for p in r.parts:
             self.assertFalse(p.is_remainder)
@@ -133,16 +131,22 @@ class EngineTests(unittest.TestCase):
             self.assertAlmostEqual(p.area,2500.0075,delta=area_tolerance(2500))
         self.assertEqual(r.statistics['shared_remainders'],1)
         self.assertEqual(list(r.audits[0]['shared_remainder_targets']),[1])
-        self.assertEqual(kept.statistics['shared_remainders'],0)
-        self.assertNotIn('shared_remainder_targets',kept.audits[0])
-    def test_remainder_at_the_limit_is_kept(self):
-        for limit,count in ((15000,4),(15000.001,3)):
-            r,_,_=compute(mode='area',value=40000,min_remainder=limit)
-            self.assertEqual(len(r.parts),count)
-            self.assertEqual(sum(p.is_remainder for p in r.parts),count-3)
+        # The shared area is audited too. It does not pass as the requested area.
+        SplitEngine(b,o).validate_partition(source,r.parts,4,[source.area/4])
+        with self.assertRaises(SplitError):
+            SplitEngine(b,o).validate_partition(source,r.parts,4)
+    def test_only_remainders_below_one_square_metre_are_shared(self):
+        for extra,remainders in ((.99,0),(1.01,1)):
+            r,_,_=compute(box(0,0,100,100+extra/100),mode='area',value=2500)
+            self.assertEqual((len(r.parts),sum(p.is_remainder for p in r.parts)),(4+remainders,remainders))
+            self.assertEqual(r.statistics['shared_remainders'],1-remainders)
+    def test_small_targets_keep_remainders_above_one_percent(self):
+        for extra,remainders in ((.09,0),(.11,1)):
+            r,_,_=compute(box(0,0,10,10+extra/10),mode='area',value=10)
+            self.assertEqual((len(r.parts),sum(p.is_remainder for p in r.parts)),(10+remainders,remainders))
     def test_each_island_shares_only_its_own_remainder(self):
         geom=MultiPolygon([box(0,0,10,20.01),box(20,0,30,25),box(40,0,50,5)])
-        r,_,_=compute(geom,mode='area',value=100,min_remainder=1)
+        r,_,_=compute(geom,mode='area',value=100)
         by_island={}
         for p in r.parts:
             by_island.setdefault(round(p.geometry.centroid.x//20),[]).append((round(p.area,6),p.is_remainder))
@@ -154,19 +158,6 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(len(target_areas(10000.5,1,min_remainder=1)),10000)
         with self.assertRaises(SplitError):
             target_areas(10000.5,1)
-    def test_smallest_remainder_does_not_change_count_mode(self):
-        a,_,_=compute(value=7); b,_,_=compute(value=7,min_remainder=1e6)
-        self.assertEqual([p.geometry.wkb for p in a.parts],[p.geometry.wkb for p in b.parts])
-    def test_bad_smallest_remainder(self):
-        for value in (-1,math.inf,math.nan,True):
-            with self.subTest(value=value), self.assertRaisesRegex(SplitError,'smallest remainder'):
-                compute(mode='area',value=40000,min_remainder=value)
-    def test_shared_target_is_still_audited(self):
-        source=box(0,0,100,100.0003)
-        r,b,o=compute(source,mode='area',value=2500,min_remainder=1)
-        SplitEngine(b,o).validate_partition(source,r.parts,4,[source.area/4])
-        with self.assertRaises(SplitError):
-            SplitEngine(b,o).validate_partition(source,r.parts,4)
     def test_target_larger_than_source(self):
         r,_,_=compute(mode='area',value=200000)
         self.assertEqual(len(r.parts),1)
@@ -343,7 +334,7 @@ class BackendContractTests(unittest.TestCase):
             def area(self): return self.number
         cls=compile_methods(ROOT/'qgis_backend.py','QgisBackend',{'__init__','area','planar_area','empty'},
              dict(math=math,QgsCoordinateReferenceSystem=CRS,QgsUnitTypes=Units,SplitError=SplitError,
-                  MIN_NECK_METRES=1e-3,DISTANCE_METERS='m',DISTANCE_DEGREES='deg',DISTANCE_UNKNOWN='unknown'))
+                  MIN_NECK_METRES=1e-3,SMALL_REMAINDER_SQUARE_METRES=1.0,DISTANCE_METERS='m',DISTANCE_DEGREES='deg',DISTANCE_UNKNOWN='unknown'))
         return cls,Geometry
     def test_area_equals_raw_geometry(self):
         cls,g=self.backend_class()
@@ -375,6 +366,7 @@ class BackendContractTests(unittest.TestCase):
         cls,_=self.backend_class()
         self.assertAlmostEqual(cls({'unit':'ft'}).area_floor,1e-7/(.3048**2))
         self.assertAlmostEqual(cls({'unit':'ft'}).neck_width,1e-3/.3048)
+        self.assertAlmostEqual(cls({'unit':'ft'}).small_remainder,1/(.3048**2))
     def test_no_measurement_project_calls_in_backend(self):
         tree=ast.parse((ROOT/'qgis_backend.py').read_text(encoding="utf-8"))
         names={n.id for n in ast.walk(tree) if isinstance(n,ast.Name)}

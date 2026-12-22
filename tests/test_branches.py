@@ -160,7 +160,7 @@ class BranchTests(unittest.TestCase):
 
     def test_shared_remainder_with_local_cuts(self):
         g=translate(U,848000,247000)
-        r,b,_=compute(g,mode='area',value=1799.99,min_remainder=1)
+        r,b,_=compute(g,mode='area',value=1799.99)
         self.assertEqual(len(r.parts),4)
         self.assertTrue(r.statistics['branch_components'])
         for p in r.parts:
@@ -191,10 +191,16 @@ class BranchTests(unittest.TestCase):
         self.verify(g,r,b,'count',3)
 
     def test_thin_remainder_is_not_a_hairline_connection(self):
-        # The 0.03 square metre remainder is thinner than 1 mm as a whole.
-        g=Polygon([(0,0),(100,0),(100,100.0002),(75,100.0003),(50,100.0002),(25,100.0004),(0,100.0002)])
-        r,b,_=compute(g,mode='area',value=2500)
-        self.verify(g,r,b,'area',2500)
+        # This 2.4 square metre remainder is thinner than 1 mm at two points, but it
+        # is only some 2 mm wide as a whole. No single neck holds it together.
+        top=[(1000,.004),(750,.0008),(500,.004),(250,.0008),(0,.004)]
+        strip=Polygon([(0,0),(1000,0)]+top)
+        source=Polygon([(0,-100),(1000,-100)]+top)
+        e=SplitEngine(GeosBackend(),SplitOptions('area',25000,((0,0),(1,0))))
+        self.assertGreater(len(GeosBackend().components(strip.buffer(-.0005))),1)
+        self.assertFalse(e._hairline(strip,source))
+        r,b,_=compute(source,mode='area',value=25000)
+        self.verify(source,r,b,'area',25000)
         self.assertEqual(len(r.parts),5)
 
     def test_neck_width_is_one_millimetre(self):

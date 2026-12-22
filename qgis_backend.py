@@ -10,7 +10,7 @@ from qgis.core import (
     Qgis, QgsCoordinateReferenceSystem, QgsGeometry, QgsPoint, QgsPointXY,
     QgsUnitTypes, QgsWkbTypes,
 )
-from .split_engine import MIN_NECK_METRES, SplitError
+from .split_engine import MIN_NECK_METRES, SMALL_REMAINDER_SQUARE_METRES, SplitError
 
 
 def qgis_enum(group, name, legacy_owner=None, legacy_name=None):
@@ -49,9 +49,10 @@ class QgisBackend:
         square_metres_per_unit = metres_per_unit * metres_per_unit
         if not math.isfinite(square_metres_per_unit) or square_metres_per_unit <= 0:
             raise SplitError(tr("The source length unit cannot be used for planar area measurement."))
-        # Conversion is ONLY for the numerical tolerances, never for areas.
+        # Conversion is ONLY for these limits, never for areas.
         self.area_floor = 1e-7 / square_metres_per_unit
         self.neck_width = MIN_NECK_METRES / metres_per_unit
+        self.small_remainder = SMALL_REMAINDER_SQUARE_METRES / square_metres_per_unit
         self.measurement_name = "planar:" + (self.crs.authid() or "custom CRS")
 
     @staticmethod

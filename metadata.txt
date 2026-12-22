@@ -3,7 +3,7 @@ name=Equalyzer - Split Polygons into Equal Areas or Parts
 qgisMinimumVersion=3.16
 qgisMaximumVersion=4.99
 description=Branch-aware planar polygon splitting with strictly parallel straight cuts and clickable preview highlighting
-version=1.6.5
+version=1.6.6
 author=Abel Koszeghy
 email=abelke@gmail.com
 
@@ -13,7 +13,11 @@ homepage=https://github.com/danzig666/Equalyzer
 tracker=https://github.com/danzig666/Equalyzer/issues
 repository=https://github.com/danzig666/Equalyzer
 
-changelog = 1.6.5
+changelog = 1.6.6
+  - Add an optional smallest remainder setting to target area mode. Off by default.
+  - Reject parts joined only by a strip under 1 mm that a cut created.
+  - Fix rotated branching parcels being reported as impossible because of rounding debris.
+  1.6.5
   - Expand the preview table and group related controls.
   - Simplify area labels and show unrounded values on hover.
   - Retain eight decimals of input precision and update English screenshots.

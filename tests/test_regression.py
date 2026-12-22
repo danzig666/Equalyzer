@@ -97,10 +97,10 @@ class GeosBackend:
         return self.union(self.components(geom.intersection(clip))), self.union(self.components(geom.difference(clip)))
 
 
-def compute(geometry=RECT, mode='count', value=3, angle=0, precision=3, start_point=None, repair=True):
+def compute(geometry=RECT, mode='count', value=3, angle=0, precision=3, start_point=None, repair=True, min_remainder=0.0):
     radians=math.radians(angle)
     direction=((0.0,0.0),(100*math.cos(radians),100*math.sin(radians)))
-    opts=SplitOptions(mode,value,direction,start_point,precision,repair)
+    opts=SplitOptions(mode,value,direction,start_point,precision,repair,min_remainder)
     backend=GeosBackend()
     before=geometry.wkb
     result=SplitEngine(backend,opts).compute([InputFeature(17,geometry,('kept',))])
@@ -121,6 +121,52 @@ class EngineTests(unittest.TestCase):
         r,_,_=compute(box(0,0,10,10),mode='area',value=99.95)
         self.assertEqual(len(r.parts),2)
         self.assertAlmostEqual(r.parts[-1].area,.05,delta=5e-8)
+    def test_small_remainder_is_shared_equally(self):
+        source=box(0,0,100,100.0003)  # 0.03 square metres over four parts of 2,500
+        kept,_,_=compute(source,mode='area',value=2500)
+        self.assertEqual([p.is_remainder for p in kept.parts],[False]*4+[True])
+        r,_,_=compute(source,mode='area',value=2500,min_remainder=1)
+        self.assertEqual(len(r.parts),4)
+        for p in r.parts:
+            self.assertFalse(p.is_remainder)
+            self.assertAlmostEqual(p.target_area,2500.0075,places=9)
+            self.assertAlmostEqual(p.area,2500.0075,delta=area_tolerance(2500))
+        self.assertEqual(r.statistics['shared_remainders'],1)
+        self.assertEqual(list(r.audits[0]['shared_remainder_targets']),[1])
+        self.assertEqual(kept.statistics['shared_remainders'],0)
+        self.assertNotIn('shared_remainder_targets',kept.audits[0])
+    def test_remainder_at_the_limit_is_kept(self):
+        for limit,count in ((15000,4),(15000.001,3)):
+            r,_,_=compute(mode='area',value=40000,min_remainder=limit)
+            self.assertEqual(len(r.parts),count)
+            self.assertEqual(sum(p.is_remainder for p in r.parts),count-3)
+    def test_each_island_shares_only_its_own_remainder(self):
+        geom=MultiPolygon([box(0,0,10,20.01),box(20,0,30,25),box(40,0,50,5)])
+        r,_,_=compute(geom,mode='area',value=100,min_remainder=1)
+        by_island={}
+        for p in r.parts:
+            by_island.setdefault(round(p.geometry.centroid.x//20),[]).append((round(p.area,6),p.is_remainder))
+        self.assertEqual(by_island[0],[(100.05,False)]*2)
+        self.assertEqual(by_island[1],[(100,False),(100,False),(50,True)])
+        self.assertEqual(by_island[2],[(50,True)])  # Smaller than one target: nothing to share with.
+        self.assertEqual(r.statistics['shared_remainders'],1)
+    def test_shared_remainder_can_reach_the_part_limit(self):
+        self.assertEqual(len(target_areas(10000.5,1,min_remainder=1)),10000)
+        with self.assertRaises(SplitError):
+            target_areas(10000.5,1)
+    def test_smallest_remainder_does_not_change_count_mode(self):
+        a,_,_=compute(value=7); b,_,_=compute(value=7,min_remainder=1e6)
+        self.assertEqual([p.geometry.wkb for p in a.parts],[p.geometry.wkb for p in b.parts])
+    def test_bad_smallest_remainder(self):
+        for value in (-1,math.inf,math.nan,True):
+            with self.subTest(value=value), self.assertRaisesRegex(SplitError,'smallest remainder'):
+                compute(mode='area',value=40000,min_remainder=value)
+    def test_shared_target_is_still_audited(self):
+        source=box(0,0,100,100.0003)
+        r,b,o=compute(source,mode='area',value=2500,min_remainder=1)
+        SplitEngine(b,o).validate_partition(source,r.parts,4,[source.area/4])
+        with self.assertRaises(SplitError):
+            SplitEngine(b,o).validate_partition(source,r.parts,4)
     def test_target_larger_than_source(self):
         r,_,_=compute(mode='area',value=200000)
         self.assertEqual(len(r.parts),1)
@@ -403,7 +449,8 @@ def dialog_double():
              POLYGON_TYPE='polygon',WARNING='warning',PALETTE=['blue','green','red'],
              QgsCoordinateReferenceSystem=lambda crs:crs)
     names={'_preview_number','_clear_highlight','_selected_part_index','_table_selection_changed','_clear_bands',
-           '_invalidate','_clear_preview_only','_clear_side','_render_preview','_map_crs_changed','_backend_args'}
+           '_invalidate','_clear_preview_only','_clear_side','_render_preview','_map_crs_changed','_backend_args',
+           '_shared_message'}
     cls=compile_methods(ROOT/'polygon_splitter.py','SplitPreviewDialog',names,env)
     d=cls(); d.canvas=Canvas(); d.closed=False; d.highlight_band=None; d._highlighted_index=None
     d.result=compute()[0]; d.bands=[]; d.source_crs='source'; d.unit='m²'; d.active_tool=None

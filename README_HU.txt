@@ -1,4 +1,4 @@
-Equalyzer 1.6.5 – helyi, párhuzamos poligonfelosztás
+Equalyzer 1.6.6 – helyi, párhuzamos poligonfelosztás
 ==================================================
 Az Equalyzer mindkét felosztási módját ellenőriztük Windows alatt a
 QGIS Desktop 4.4.0 (Auckland) magyar és angol felületén. Magyar nyelvű QGIS-ben
@@ -7,7 +7,7 @@ módosítása után indítsd újra a QGIS-t.
 
 Telepítés és használat
 ---------------------
-QGIS bővítménykezelő → Telepítés ZIP-ből → Equalyzer_1.6.5.zip.
+QGIS bővítménykezelő → Telepítés ZIP-ből → Equalyzer_1.6.6.zip.
 Nem kell előre kicsomagolni. Frissítés után indítsd újra a QGIS-t, hogy a
 korábbi Python-modulok helyett biztosan az új változat töltődjön be.
 A csomag egyetlen Equalyzer pluginmappát tartalmaz.
@@ -18,6 +18,17 @@ kijelölése nem kötelező. Előnézet után a táblázat egy sorára kattintva
 megfelelő rész kiemelést kap. Az Alkalmazás az ellenőrzött geometriákat
 új, ideiglenes rétegbe írja; megtartásához mentsd például GeoPackage-be.
 Az eredeti réteg geometriája és attribútumai nem változnak.
+
+Mi új az 1.6.6-ban?
+-------------------
+- Célterület módban megadható a legkisebb maradék. Az ennél kisebb maradék
+  egyenletesen eloszlik a részek között. Alapesetben ki van kapcsolva.
+- A program elveti azt a részt, amelyet a vágás után csak 1 mm-nél keskenyebb
+  sáv tart össze. Korábban így lehetetlen felosztás is sikeresnek látszhatott.
+- Elforgatott, elágazó poligonoknál a kerekítési törmelék már nem buktatja meg
+  a helyes vágást.
+- A natív tesztek a QGIS Desktop 4.4.1 linuxos változatán futottak le.
+  Windows alatt ezt a verziót még nem ellenőriztük.
 
 Mi új az 1.6.5-ben?
 -------------------
@@ -96,6 +107,13 @@ részek mellett legfeljebb egy maradék marad eredetileg összefüggő bemeneti
 poligononként. Az eredetileg különálló szigetek külön maradékot kaphatnak.
 A belső megoldási sorrendtől függetlenül a maradék az adott eredeti komponens
 részei után jelenik meg. Pontosan teljes célterületnél nincs maradékjelölés.
+
+Legkisebb maradék (célterület módban, alapesetben kikapcsolva): az ennél
+kisebb maradék egyenletesen eloszlik a saját poligonja részei között, így
+minden rész kicsivel nagyobb lesz a célterületnél. Például egy 10 000,03 m²-es
+telekből 2500 m²-es céllal és 1 m²-es küszöbbel négy darab 2500,0075 m²-es
+rész lesz, 0,3 mm széles ötödik csík nélkül. Az egy célterületnél kisebb
+poligon mindig egyben marad.
 
 Ellenőrzés és numerikus kezelés
 ------------------------------

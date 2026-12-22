@@ -19,7 +19,7 @@ from typing import Any, Callable, List, Optional, Tuple
 import math
 import time
 
-VERSION = "1.6.5"
+VERSION = "1.6.6"
 MAX_PARTS = 10000
 MAX_TOTAL_PARTS = 50000
 RELATIVE_AREA_TOLERANCE = 1e-7
@@ -53,6 +53,8 @@ class SplitOptions:
     start_point: Optional[Tuple[float, float]] = None
     precision: int = 3
     repair_invalid: bool = True
+    # Area mode: share a smaller remainder among the full parts. 0 keeps every one.
+    min_remainder: float = 0.0
 
 
 @dataclass
@@ -107,8 +109,12 @@ def area_tolerance(target, absolute_floor=1e-7):
                min(abs(absolute_floor), target * 1e-5))
 
 
-def target_areas(total, target, absolute_floor=1e-7):
-    """Working cut areas. Full parts are audited against the original request."""
+def target_areas(total, target, absolute_floor=1e-7, min_remainder=0.0):
+    """Working cut areas. Full parts are audited against the original request.
+
+    A remainder below min_remainder is shared equally among the full parts. They
+    are then audited against that common, slightly larger area.
+    """
     if not (math.isfinite(total) and math.isfinite(target)) or total <= 0 or target <= 0:
         raise SplitError(tr("Total area and target area must be positive finite numbers."))
     tol = area_tolerance(target, absolute_floor)
@@ -123,6 +129,8 @@ def target_areas(total, target, absolute_floor=1e-7):
         # E.g. floating-point representation of 0.3 / 0.1.
         full += 1
         remainder = total - full * target
+    if tol < remainder < min_remainder:
+        return [(total / full, False)] * full
     count = full + (1 if remainder > tol else 0)
     if count > MAX_PARTS:
         raise SplitError(tr("The split would produce more than 10,000 parts."))
@@ -172,6 +180,8 @@ class SplitEngine:
             raise SplitError(tr("Enter a whole number from 2 to 10,000 for the part count."))
         if not isinstance(o.precision, int) or not 1 <= o.precision <= 5:
             raise SplitError(tr("Search effort must be a whole number from 1 to 5."))
+        if isinstance(o.min_remainder, bool) or not math.isfinite(float(o.min_remainder)) or o.min_remainder < 0:
+            raise SplitError(tr("The smallest remainder must be zero or a positive finite number."))
         try:
             (x1, y1), (x2, y2) = o.direction
             if not all(math.isfinite(float(v)) for v in (x1, y1, x2, y2)):
@@ -272,23 +282,29 @@ class SplitEngine:
         return footprint, components, from_low
 
     def _component_targets(self, components):
-        """Return the nominal full area and a separate working plan per island."""
+        """Return a nominal full area and a separate working plan per island."""
         areas = [self._area(g) for g in components]
         if self.o.mode == "area":
             target = float(self.o.value)
-            return target, [target_areas(a, target, self._floor) for a in areas]
+            plans = [target_areas(a, target, self._floor, float(self.o.min_remainder)) for a in areas]
+            nominals = []
+            for area, plan in zip(areas, plans):
+                # Only a shared remainder can exceed the tolerance without a part of its own.
+                shared = not plan[-1][1] and area - len(plan) * target > self._tol(target)
+                nominals.append(area / len(plan) if shared else target)
+            return nominals, plans
         count = int(self.o.value)
         total = math.fsum(areas)
         target = total / count
         if len(components) == 1:
-            return target, [[(target, False)] * count]
+            return [target], [[(target, False)] * count]
         allocations = [int(round(a / target)) for a in areas]
         if (sum(allocations) != count or any(n < 1 for n in allocations) or
                 any(abs(a / n - target) > self._tol(target) for a, n in zip(areas, allocations))):
             raise SplitError(
                 tr("Cannot split {} islands into {} connected parts of equal area. Each island must contain a whole number of target areas. Change the count or separate the source features.")
                 .format(len(components), count))
-        return target, [[(area / n, False)] * n for area, n in zip(areas, allocations)]
+        return [target] * len(areas), [[(area / n, False)] * n for area, n in zip(areas, allocations)]
 
     def compute(self, features):
         start_time = time.monotonic()
@@ -302,18 +318,19 @@ class SplitEngine:
         for feature in features:
             try:
                 source, components, from_low = self._prepare(feature, result.warnings)
-                nominal, targets = self._component_targets(components)
+                nominals, targets = self._component_targets(components)
             except SplitError as exc:
                 raise SplitError(tr("Feature {}: {}").format(feature.source_id, exc)) from exc
             self._expected += sum(len(t) for t in targets)
             if self._expected > MAX_TOTAL_PARTS:
                 raise SplitError(tr("A single operation can produce at most 50,000 parts."))
-            plans.append((feature, source, components, nominal, targets, from_low))
+            plans.append((feature, source, components, nominals, targets, from_low))
         self._search_limit = max(2000, self._expected * (16 + self.o.precision * 8))
-        for source_index, (feature, source, components, nominal, targets, from_low) in enumerate(plans):
+        shared_remainders = 0
+        for source_index, (feature, source, components, nominals, targets, from_low) in enumerate(plans):
             source_parts = []
             try:
-                for component_idx, (component, specs) in enumerate(zip(components, targets), 1):
+                for component_idx, (component, nominal, specs) in enumerate(zip(components, nominals, targets), 1):
                     self._tick()
                     local = False
                     self._neck_source = component
@@ -377,7 +394,7 @@ class SplitEngine:
                     source_parts = [replace(p, geometry=g, area=self._area(g))
                                     for p, g in zip(source_parts, conformed)]
                 try:
-                    audit = self.validate_partition(source, source_parts, expected_count, nominal)
+                    audit = self.validate_partition(source, source_parts, expected_count, nominals)
                 except BoundaryAuditError:
                     # Overlay roundoff may leave differently noded copies of a
                     # shared cut. Original vertices are protected, new nodes can
@@ -390,10 +407,15 @@ class SplitEngine:
                         (axis.ux, axis.uy), self._tick)
                     source_parts = [replace(p, geometry=g, area=self._area(g))
                                     for p, g in zip(source_parts, conformed)]
-                    audit = self.validate_partition(source, source_parts, expected_count, nominal)
+                    audit = self.validate_partition(source, source_parts, expected_count, nominals)
                 audit.update(node_audit)
                 audit["source_id"] = feature.source_id
                 audit["input_components"] = len(components)
+                if self.o.mode == "area":
+                    shared = {i: n for i, n in enumerate(nominals, 1) if n != float(self.o.value)}
+                    if shared:
+                        audit["shared_remainder_targets"] = shared
+                        shared_remainders += len(shared)
                 if self.o.mode == "area" and len(components) > 1:
                     result.warnings.append(tr("Feature {} has {} separate polygons. Each may have its own remainder.").format(feature.source_id, len(components)))
                 result.audits.append(audit)
@@ -413,6 +435,7 @@ class SplitEngine:
             "relative_area_tolerance": RELATIVE_AREA_TOLERANCE,
             "measurement": getattr(self.b, "measurement_name", "unspecified"),
             "branch_components": self.branch_components,
+            "shared_remainders": shared_remainders,
             **self.branch_statistics,
         }
         return result
@@ -507,7 +530,10 @@ class SplitEngine:
         return best
 
     def validate_partition(self, source, parts, expected_count, nominal=None):
-        """Independent postcondition checks; no 'best effort' success path."""
+        """Independent postcondition checks; no 'best effort' success path.
+
+        nominal is the full area, or a list with one full area per component.
+        """
         self._tick()
         if len(parts) != expected_count:
             raise SplitError(tr("Expected {} parts but got {}.").format(expected_count, len(parts)))
@@ -524,7 +550,8 @@ class SplitEngine:
             if self._hairline(part.geometry, source):
                 raise SplitError(tr("Part {} is held together only by a hairline strip. No layer was created.").format(index))
             actual = self._area(part.geometry)
-            target = part.target_area if part.is_remainder else nominal
+            full = nominal[part.component - 1] if isinstance(nominal, list) else nominal
+            target = part.target_area if part.is_remainder else full
             if (not math.isfinite(target) or target <= 0 or
                     (part.is_remainder and self.o.mode != "area") or
                     abs(part.target_area - target) > self._tol(target)):

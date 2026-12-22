@@ -6,7 +6,7 @@ Equalyzer is a QGIS Python plugin that splits selected polygon features into par
 
 The animation shows how a cut can stop at the edge of one arm. All five cuts follow the same direction, and each of the six parts stays connected.
 
-**Version 1.6.5** · [Download the QGIS plugin](https://github.com/danzig666/Equalyzer/releases/download/v1.6.5/Equalyzer_1.6.5.zip) · [Changelog](CHANGELOG.md)
+**Version 1.6.6** · [Download the QGIS plugin](https://github.com/danzig666/Equalyzer/releases/download/v1.6.6/Equalyzer_1.6.6.zip) · [Changelog](CHANGELOG.md)
 
 **Tested on Windows with QGIS Desktop 4.4.0 (Auckland).** Both splitting tools passed automated desktop checks in English and Hungarian QGIS. See [Tests](#tests) for coverage and results.
 
@@ -21,7 +21,7 @@ Both examples use the same 9,600 m² parcel in EPSG:23700 and a horizontal direc
 | ![Four 2,400 square metre parts](docs/count-map.png) | ![Four 2,000 square metre parts and a gold 1,600 square metre remainder](docs/area-map.png) |
 | Four equal parts of 2,400 m². | Four full parts and one 1,600 m² remainder in gold. |
 
-The diagrams use the computed boundaries. The screenshots below show the English Equalyzer dialogs captured directly in QGIS Desktop 4.4.0. Select a row to highlight its part on the map. Resize the dialog to see more rows or hover over a numeric cell for the unrounded value.
+The diagrams use the computed boundaries. The screenshots below show the English Equalyzer dialogs captured directly in QGIS Desktop (count: 4.4.0 on Windows, target area: 4.4.1 on Linux). Select a row to highlight its part on the map. Resize the dialog to see more rows or hover over a numeric cell for the unrounded value.
 
 The table normally shows two decimals. A difference of `≈0.00` is nonzero but rounds to zero. Tiny areas stay visible, and the target field accepts up to eight decimal places. Display rounding does not affect calculations or the output layer.
 
@@ -39,7 +39,7 @@ No extra Python packages are needed to use the plugin.
 
 ## Installation
 
-1. Download `Equalyzer_1.6.5.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
+1. Download `Equalyzer_1.6.6.zip` from the [latest release](https://github.com/danzig666/Equalyzer/releases/latest).
 2. In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**, pick the zip (no need to unpack it).
 3. Restart QGIS after upgrading so the new Python modules are loaded instead of the old ones.
 
@@ -51,7 +51,7 @@ No extra Python packages are needed to use the plugin.
    - **Split into N equal parts** – exactly N connected, equal-area parts per feature.
 3. Click two points on the map to draw the direction line. All new cut edges are parallel to it.
 4. Optionally pick a preferred starting side.
-5. Set the target area or the number of parts, and optionally the search thoroughness (1–5, default 3).
+5. Set the target area or the number of parts, and optionally the search thoroughness (1–5, default 3). In target area mode you can also set the smallest remainder to keep.
 6. Use **Preview** to inspect the result. Clicking a row (or moving with the arrow keys) in the result table highlights that part on the map.
 7. **Apply** writes the validated parts to a new temporary layer. Save it (e.g. to GeoPackage) to keep it. The source layer is never modified.
 
@@ -71,6 +71,7 @@ A long computation can be stopped with the cancel button.
 - Area is **planar only**: `QgsGeometry.area()` in the source layer's coordinate units squared (m² for metric CRSs, ft² for foot-based ones). Project ellipsoid, area units and map CRS have no effect. Geographic (degree-based) layers must first be exported to a suitable projected CRS – changing the map CRS is not enough.
 - **Count mode:** exactly N connected, equal-area parts per selected feature.
 - **Area mode:** full target-area parts plus at most one remainder per originally connected input polygon (separate islands may get their own remainder). Remainders are listed after the parts of their component. If the area divides exactly, there is no remainder.
+- **Smallest remainder** (area mode, off by default): a remainder below this area is shared equally among the parts of its polygon, so each part gets slightly more than the target. For example, a 10,000.03 m² parcel with a 2,500 m² target and a 1 m² limit gives four parts of 2,500.0075 m² instead of four full parts and a 0.3 mm wide strip. A polygon smaller than one target area always stays whole.
 
 ### Validation
 
@@ -97,12 +98,14 @@ The output keeps the source attributes and adds these diagnostic fields (renamed
 | `source_part` | Part index within the source feature |
 | `component_id` | Connected component of the source feature |
 | `area_val` / `area_txt` | Planar area (numeric / label with unit) |
-| `target_val` | Target area for the part |
+| `target_val` | Target area for the part, including its share of a small remainder |
 | `delta_val` | Difference from the target |
 | `part_method` | `parallel`, `parallel_local` or `unchanged` |
 | `remainder` | True for remainder parts in area mode |
 
 ## Tests
+
+For 1.6.6, [all 36 native tests passed](tests/reports/qgis_4_4_1_linux_1_6_6.txt) in **QGIS Desktop 4.4.1 on Linux** with the English and Hungarian interfaces. This version was not run on Windows.
 
 For 1.6.5, [desktop layout checks](tests/reports/layout_1_6_5.txt) cover compact, default and expanded dialogs in English and Hungarian QGIS, including a 32-part preview.
 

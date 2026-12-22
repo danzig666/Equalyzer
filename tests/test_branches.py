@@ -158,6 +158,16 @@ class BranchTests(unittest.TestCase):
         self.verify(SLIVER,r,b,'count',3)
         self.assertTrue(r.statistics['branch_components'])
 
+    def test_shared_remainder_with_local_cuts(self):
+        g=translate(U,848000,247000)
+        r,b,_=compute(g,mode='area',value=1799.99,min_remainder=1)
+        self.assertEqual(len(r.parts),4)
+        self.assertTrue(r.statistics['branch_components'])
+        for p in r.parts:
+            self.assertFalse(p.is_remainder)
+            self.assertAlmostEqual(p.area,1800,delta=area_tolerance(1800))
+        self.assertLess(g.symmetric_difference(unary_union([p.geometry for p in r.parts])).area,1e-5)
+
     def test_hairline_strip_is_not_a_connection(self):
         # Both requests are impossible. The area tolerance used to hide a strip
         # some 100 nm wide between two pieces of one "connected" part.

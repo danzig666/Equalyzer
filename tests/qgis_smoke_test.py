@@ -42,10 +42,10 @@ def backend(crs=None):
     return QgisBackend(crs or QgsCoordinateReferenceSystem("EPSG:23700"))
 
 
-def split(wkt=RECT, mode="count", value=3, angle=0, crs=None, attributes=()):
+def split(wkt=RECT, mode="count", value=3, angle=0, crs=None, attributes=(), min_remainder=0.0):
     b = backend(crs)
     options = SplitOptions(mode, value, (
-        (0, 0), (100 * math.cos(math.radians(angle)), 100 * math.sin(math.radians(angle)))))
+        (0, 0), (100 * math.cos(math.radians(angle)), 100 * math.sin(math.radians(angle)))), min_remainder=min_remainder)
     geometry = QgsGeometry.fromWkt(wkt)
     before = bytes(geometry.asWkb())
     r = SplitEngine(b,options).compute([InputFeature(17,geometry,attributes)])
@@ -111,6 +111,19 @@ class QgisTests(unittest.TestCase):
         r,_,_=split("POLYGON ((0 0,10 0,10 10,0 10,0 0))",mode="area",value=99.95)
         self.assertEqual(len(r.parts),2)
         self.assertLess(abs(r.parts[1].area-.05),1e-6)
+
+    def test_native_small_remainder_is_shared(self):
+        wkt = ("POLYGON ((848000 247000,848100 247000,848100 247100.0003,"
+               "848000 247100.0003,848000 247000))")
+        self.assertEqual(len(split(wkt, mode="area", value=2500)[0].parts), 5)
+        r, b, _ = split(wkt, mode="area", value=2500, min_remainder=1)
+        self.assertEqual(len(r.parts), 4)
+        total = b.area(QgsGeometry.fromWkt(wkt))
+        for part in r.parts:
+            self.assertFalse(part.is_remainder)
+            self.assertLessEqual(abs(part.area - total / 4), area_tolerance(total / 4))
+        output = build_output_layer(b.crs, QgsFields(), r, b.unit_abbrev, "SHARED")
+        self.assertEqual({f["remainder"] for f in output.getFeatures()}, {False})
 
     def test_native_oblique(self):
         split(angle=37,value=7)
@@ -434,6 +447,49 @@ class QgisTests(unittest.TestCase):
             self.assertIsNone(dialog.highlight_band)
             self.assertTrue(dialog.closed)
             self.assertFalse(dialog.bands)
+        finally:
+            if dialog is not None:
+                dialog._cleanup()
+                dialog.deleteLater()
+            settings.remove("Equalyzer")
+            for key,value in saved.items():
+                settings.setValue(key,value)
+
+
+    def test_gui_smallest_remainder(self):
+        if IFACE is None:
+            self.skipTest("No iface supplied: GUI/dialog test not run")
+        from ..i18n import tr
+        settings=QSettings()
+        saved={key:settings.value(key) for key in settings.allKeys() if key.startswith("Equalyzer/")}
+        source=QgsVectorLayer("Polygon?crs=EPSG:23700","Equalyzer smoke test — not added","memory")
+        feature=QgsFeature()
+        feature.setGeometry(QgsGeometry.fromWkt(RECT))
+        ok, feats=source.dataProvider().addFeatures([feature])
+        self.assertTrue(ok)
+        source.selectByIds([feats[0].id()])
+        dialog=None
+        try:
+            settings.remove("Equalyzer")
+            dialog=SplitPreviewDialog(PolygonSplitter(IFACE),source,"area")
+            self.assertEqual(dialog.min_remainder.text(),tr("Off"))
+            dialog.direction_points=((0,0),(1,0))
+            self.assertEqual(dialog._options().min_remainder,0)
+            dialog.value.setValue(44999)
+            dialog.min_remainder.setValue(5)
+            options=dialog._options()
+            self.assertEqual(options.min_remainder,5)
+            dialog.result=SplitEngine(backend(),options).compute(dialog.features)
+            dialog._render_preview()
+            self.assertEqual(dialog.table.rowCount(),3)
+            self.assertEqual(dialog.table.item(0,2).text(),"45000.00")
+            self.assertIn(tr("\nSmall remainders shared equally among the parts: {}.").format(1),dialog.status.text())
+            dialog.min_remainder.setValue(2)  # A changed limit must discard the preview.
+            self.assertIsNone(dialog.result)
+            dialog.reject()
+            dialog.deleteLater()
+            dialog=SplitPreviewDialog(PolygonSplitter(IFACE),source,"area")
+            self.assertEqual(dialog.min_remainder.value(),2)
         finally:
             if dialog is not None:
                 dialog._cleanup()

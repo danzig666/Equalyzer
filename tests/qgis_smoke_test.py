@@ -188,6 +188,31 @@ class QgisTests(unittest.TestCase):
         self.assertLess(abs(r.parts[-1].area-250),1e-4)
         self.assertTrue(all(b.single(p.geometry) for p in r.parts))
 
+    def test_native_roundoff_sliver_does_not_veto_a_good_cut(self):
+        wkt = ("POLYGON ((125.776 61.929,80.233 41.89,80.237 62.943,87.192 66.003,87.195 77.89,"
+               "49.935 61.495,49.931 40.121,75.889 51.543,75.887 39.978,-0.255 6.475,-0.253 18.04,"
+               "42.41 36.812,42.414 58.186,-0.248 39.414,-0.248 40.679,-1.36 45.944,-1.528 46.189,"
+               "124.612 101.485,124.671 101.398,125.783 96.134,125.783 94.869,94.617 81.156,"
+               "94.615 69.269,125.78 82.982,125.776 61.929))")
+        r, b, _ = split(wkt, value=3, angle=23.749855)
+        self.assertEqual(len(r.parts), 3)
+        self.assertTrue(all(b.single(p.geometry) for p in r.parts))
+
+    def test_native_hairline_strip_is_not_a_connection(self):
+        # Impossible request at EOV coordinates, formerly "solved" with a strip
+        # about 100 nm wide between two separate pieces.
+        wkt = ("POLYGON ((848000 247000,848210 247000,848210 247060,848060 247060,848060 247120,"
+               "848180 247120,848180 247180,848060 247180,848060 247240,848240 247240,"
+               "848240 247300,848000 247300,848000 247000))")
+        with self.assertRaises(SplitError):
+            split(wkt, value=5, angle=90)
+
+    def test_native_neck_of_the_source_polygon_is_kept(self):
+        wkt = ("POLYGON ((0 0,100 0,100 50,110 50,110 0,210 0,210 100,110 100,"
+               "110 50.0001,100 50.0001,100 100,0 100,0 0))")
+        r, _, _ = split(wkt, value=3, angle=90)
+        self.assertEqual(len(r.parts), 3)
+
     def test_native_translation_keeps_planar_units(self):
         b = backend()
         source = QgsGeometry.fromWkt(RECT)

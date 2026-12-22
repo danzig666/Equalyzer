@@ -74,6 +74,8 @@ class GeosBackend:
         return geom.covers(Point(*point))
     def intersection(self, a, b):
         return self.union(self.components(a.intersection(b)))
+    def eroded(self, geom, distance):
+        return geom.buffer(-distance, quad_segs=8)
     def center(self, geom):
         x0,y0,x1,y1=geom.bounds
         return (x0+x1)/2, (y0+y1)/2
@@ -295,7 +297,7 @@ class BackendContractTests(unittest.TestCase):
             def area(self): return self.number
         cls=compile_methods(ROOT/'qgis_backend.py','QgisBackend',{'__init__','area','planar_area','empty'},
              dict(math=math,QgsCoordinateReferenceSystem=CRS,QgsUnitTypes=Units,SplitError=SplitError,
-                  DISTANCE_METERS='m',DISTANCE_DEGREES='deg',DISTANCE_UNKNOWN='unknown'))
+                  MIN_NECK_METRES=1e-3,DISTANCE_METERS='m',DISTANCE_DEGREES='deg',DISTANCE_UNKNOWN='unknown'))
         return cls,Geometry
     def test_area_equals_raw_geometry(self):
         cls,g=self.backend_class()
@@ -326,6 +328,7 @@ class BackendContractTests(unittest.TestCase):
     def test_tolerance_floor_native_units(self):
         cls,_=self.backend_class()
         self.assertAlmostEqual(cls({'unit':'ft'}).area_floor,1e-7/(.3048**2))
+        self.assertAlmostEqual(cls({'unit':'ft'}).neck_width,1e-3/.3048)
     def test_no_measurement_project_calls_in_backend(self):
         tree=ast.parse((ROOT/'qgis_backend.py').read_text(encoding="utf-8"))
         names={n.id for n in ast.walk(tree) if isinstance(n,ast.Name)}

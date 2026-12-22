@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Reject parts whose two sides are joined only by a strip thinner than 1 mm. The area tolerance could hide such a strip and make an impossible split look successful. Narrow necks already present in the source polygon are still accepted.
+- Keep a correct local cut when rounding leaves zero-area debris beside it. Some rotated branching parcels were reported as impossible.
+
 ## 1.6.5
 
 - Let the preview table fill the available width and grow with the dialog.

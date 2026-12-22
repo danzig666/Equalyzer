@@ -78,7 +78,7 @@ Full parts are checked against the requested area, or the feature area divided b
 
 Web Mercator (EPSG:3857) can significantly distort planar area. For parcel measurements, export the source to a suitable local or equal-area CRS. Changing only the map display leaves the measured source area unchanged.
 
-Each result is checked for part count, validity, connectivity and area of every part, full coverage, no overhang or overlap, preservation of the original exterior/interior boundaries, parallelism of new edges, and unchanged number of islands and holes.
+Each result is checked for part count, validity, connectivity and area of every part, full coverage, no overhang or overlap, preservation of the original exterior/interior boundaries, parallelism of new edges, and unchanged number of islands and holes. A part does not count as connected if a cut left its sides joined only by a strip thinner than 1 mm. Narrow necks of the source polygon itself are accepted.
 
 The relative area tolerance is 1e-7, with a small absolute rounding tolerance for tiny areas. Shared cut nodes are conformed numerically within a strict, scale-derived bound (original vertices are protected; no grid snapping or buffering). Audit values are stored in the output layer's custom properties.
 

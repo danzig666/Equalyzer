@@ -33,6 +33,13 @@ def comb(widths=(10,20,30), unit=1000.0, hub_units=2.0):
 
 TWO_HOLES = box(0,0,200,100).difference(unary_union([box(30,30,70,70),box(130,30,170,70)]))
 H = unary_union([box(0,0,20,100),box(80,0,100,100),box(20,40,80,60)])
+E = Polygon([(0,0),(70,0),(70,20),(20,20),(20,40),(60,40),(60,60),(20,60),(20,80),(80,80),(80,100),(0,100)])
+# Millimetre coordinates. Cutting off the last piece leaves zero-area overlay debris.
+SLIVER = Polygon([
+    (125.776,61.929),(80.233,41.89),(80.237,62.943),(87.192,66.003),(87.195,77.89),(49.935,61.495),
+    (49.931,40.121),(75.889,51.543),(75.887,39.978),(-0.255,6.475),(-0.253,18.04),(42.41,36.812),
+    (42.414,58.186),(-0.248,39.414),(-0.248,40.679),(-1.36,45.944),(-1.528,46.189),(124.612,101.485),
+    (124.671,101.398),(125.783,96.134),(125.783,94.869),(94.617,81.156),(94.615,69.269),(125.78,82.982)])
 SOURCE = shape(json.loads((ROOT/'tests'/'data'/'irregular_eov.geojson').read_text(encoding="utf-8"))['features'][0]['geometry'])
 
 
@@ -145,6 +152,48 @@ class BranchTests(unittest.TestCase):
         for audit in r.audits:
             if audit.get('shared_nodes_conformed'):
                 self.assertLessEqual(audit['max_node_displacement'],audit['node_displacement_limit'])
+
+    def test_roundoff_sliver_does_not_veto_a_good_cut(self):
+        r,b,_=compute(SLIVER,value=3,angle=23.749855)
+        self.verify(SLIVER,r,b,'count',3)
+        self.assertTrue(r.statistics['branch_components'])
+
+    def test_hairline_strip_is_not_a_connection(self):
+        # Both requests are impossible. The area tolerance used to hide a strip
+        # some 100 nm wide between two pieces of one "connected" part.
+        for source,angle,count in ((E,90,5),(U,0,12)):
+            g=scale(source,xfact=3,yfact=3,origin=(0,0))
+            g=translate(g,848000,247000)
+            with self.subTest(count=count), self.assertRaises(SplitError):
+                compute(g,value=count,angle=angle,precision=1)
+
+    def test_validation_rejects_a_hairline_strip_independently(self):
+        g=scale(E,xfact=3,yfact=3,origin=(0,0))
+        with patch.object(SplitEngine,'_hairline',lambda *args:False):
+            r,b,o=compute(g,value=5,angle=90)
+        with self.assertRaisesRegex(SplitError,'hairline'):
+            SplitEngine(b,o).validate_partition(g,r.parts,5)
+
+    def test_neck_of_the_source_polygon_is_kept(self):
+        # A 0.1 mm corridor drawn by the user is not a fault of the cuts.
+        g=unary_union([box(0,0,100,100),box(100,50,110,50.0001),box(110,0,210,100)])
+        r,b,_=compute(g,value=3,angle=90)
+        self.verify(g,r,b,'count',3)
+
+    def test_thin_remainder_is_not_a_hairline_connection(self):
+        # The 0.03 square metre remainder is thinner than 1 mm as a whole.
+        g=Polygon([(0,0),(100,0),(100,100.0002),(75,100.0003),(50,100.0002),(25,100.0004),(0,100.0002)])
+        r,b,_=compute(g,mode='area',value=2500)
+        self.verify(g,r,b,'area',2500)
+        self.assertEqual(len(r.parts),5)
+
+    def test_neck_width_is_one_millimetre(self):
+        def dumbbell(neck):
+            return unary_union([box(0,0,10,10),box(10,5,11,5+neck),box(11,0,21,10)])
+        e=SplitEngine(GeosBackend(),SplitOptions('count',2,((0,0),(1,0))))
+        self.assertTrue(e._hairline(dumbbell(.0009),box(0,0,21,10)))
+        self.assertFalse(e._hairline(dumbbell(.0011),box(0,0,21,10)))
+        self.assertFalse(e._hairline(dumbbell(.0009),dumbbell(.0009)))
 
     def test_span_zero_copy_slicing(self):
         s=_Span([(1000,False)]*10000+[(250,True)])

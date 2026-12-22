@@ -263,6 +263,8 @@ class BranchPartitioner:
                     self.stats["backtracks"] += 1
                     continue
                 self.stats["candidates"] += 1
+                if self.e._hairline(piece, self.e._neck_source, 1.1):
+                    continue
                 selected.append((piece, spec))
                 stack.append(_Frame(jobs + frame.jobs[1:], len(selected)))
                 # Report tentative progress without counting rejected pieces as
@@ -419,6 +421,25 @@ class BranchPartitioner:
         proposals.sort(key=lambda item: item[0])
         return proposals
 
+    def _without_slivers(self, geometry, polygons):
+        """Drop overlay roundoff debris, far below every area tolerance.
+
+        Final validation still audits full coverage and the original boundary.
+        """
+        if len(polygons) < 2:
+            return polygons
+        xs, ys = zip(*self.b.vertices(geometry))
+        span = max(max(xs) - min(xs), max(ys) - min(ys))
+        scale = max(max(map(abs, xs)), max(map(abs, ys)), 1.0)
+        limit = max(self.e._area(geometry) * 1e-13, span * scale * 2e-15)
+        return [p for p in polygons if self.e._area(p) > limit]
+
+    def _tidy(self, geometry, piece):
+        """A piece plus roundoff debris is still one connected piece."""
+        polygons = self.b.components(piece)
+        kept = self._without_slivers(geometry, polygons)
+        return kept[0] if len(kept) == 1 < len(polygons) else piece
+
     def _finish_candidate(self, geometry, piece, rest_plan, wanted, smallest, remaining=None):
         if self.b.empty(piece) or not self.b.single(piece) or not self.b.valid(piece):
             return None
@@ -428,8 +449,8 @@ class BranchPartitioner:
             remaining = self.b.difference(geometry, piece)
         if self.b.empty(remaining) or not self.b.valid(remaining):
             return None
-        # Normalize polygon collections without filtering any positive-area piece.
-        components = self.b.components(remaining)
+        # A zero-width sliver along a rotated edge must not veto a good cut.
+        components = self._without_slivers(geometry, self.b.components(remaining))
         if not components or any(not self.b.valid(p) or self.e._area(p) <= 0 for p in components):
             return None
         return self._allocate(components, rest_plan)
@@ -519,6 +540,8 @@ class BranchPartitioner:
         yield arms[0], band[0], jobs
 
     def _candidates(self, geometry, specs):
+        if len(specs) == 1:
+            return  # One part left, and it was rejected as a hairline shape.
         axis = self.e._axis(geometry, self.e._preferred)
         smallest = min(s[0] for s in specs)
         ring_count = len(self.b.rings(geometry))
@@ -540,7 +563,7 @@ class BranchPartitioner:
                     self.e._tick()
                     if not self.b.valid(mask):
                         continue
-                    piece = self.b.intersection(geometry, mask)
+                    piece = self._tidy(geometry, self.b.intersection(geometry, mask))
                     key = self.b.wkb(piece)
                     if key in seen:
                         continue
@@ -558,8 +581,8 @@ class BranchPartitioner:
                 mask = self.b.from_rings([path])
                 if not self.b.valid(mask):
                     continue
-                piece = (self.b.difference(geometry, mask) if inverted
-                         else self.b.intersection(geometry, mask))
+                piece = self._tidy(geometry, self.b.difference(geometry, mask) if inverted
+                                   else self.b.intersection(geometry, mask))
                 key = self.b.wkb(piece)
                 if key in seen:
                     continue
@@ -577,7 +600,7 @@ class BranchPartitioner:
                 self.e._tick()
                 if not self.b.valid(mask):
                     continue
-                piece = self.b.intersection(geometry, mask)
+                piece = self._tidy(geometry, self.b.intersection(geometry, mask))
                 key = self.b.wkb(piece)
                 if key in seen:
                     continue

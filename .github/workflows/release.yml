@@ -1,0 +1,50 @@
+name: Release
+
+# Manual only: Actions > Release > Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the plugin ZIP and release notes
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version=//p' metadata.txt | tr -d '\r')
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Bad version in metadata.txt"; exit 1; }
+          grep -qF "VERSION = \"$version\"" split_engine.py || { echo "::error::split_engine.py has another version"; exit 1; }
+          awk -v h="## $version" '{sub(/\r$/, "")} /^## /{p=($0==h); next} p' CHANGELOG.md > "$RUNNER_TEMP/changes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/changes.md" || { echo "::error::No CHANGELOG.md entry for $version"; exit 1; }
+          zip="Equalyzer_$version.zip"
+          {
+            echo "## Changelog"
+            cat "$RUNNER_TEMP/changes.md"
+            echo
+            echo "## Installation"
+            echo
+            echo "Download **$zip**. Choose **Plugins → Manage and Install Plugins → Install from ZIP** in QGIS, then restart QGIS."
+          } > "$RUNNER_TEMP/notes.md"
+          git archive --format=zip --prefix=Equalyzer/ -o "$RUNNER_TEMP/$zip" HEAD -- . \
+            ':(exclude).github' ':(exclude).gitignore' \
+            ':(exclude)tests/reports/branch_test_*' \
+            ':(exclude)tests/reports/precision_test_*' \
+            ':(exclude)tests/reports/regression_test_*'
+          unzip -tq "$RUNNER_TEMP/$zip"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Fails without changing anything if this version is already released.
+        run: |
+          gh release create "v$VERSION" "$RUNNER_TEMP/Equalyzer_$VERSION.zip" \
+            --target "$GITHUB_SHA" --title "Equalyzer $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

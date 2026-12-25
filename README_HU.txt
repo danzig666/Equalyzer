@@ -28,7 +28,10 @@ Mi új az 1.6.6-ban?
 - Elforgatott, elágazó poligonoknál a kerekítési törmelék már nem buktatja meg
   a helyes vágást.
 - A natív tesztek a QGIS Desktop 4.4.1 linuxos változatán futottak le.
-  Windows alatt ezt a verziót még nem ellenőriztük.
+  Mind a 37 jelenlegi natív teszt lefutott Windows alatt is a QGIS 4.4.1
+  Python-környezetében, és Linuxon a QGIS 3.44.17-tel, látható ablak nélkül.
+  Windows alatt a bővítmény betöltése és kikapcsolása a QGIS Desktop 4.4.1-ben
+  is rendben lezajlott.
 
 Mi új az 1.6.5-ben?
 -------------------

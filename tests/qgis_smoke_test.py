@@ -25,7 +25,7 @@ from qgis.PyQt.QtGui import QIcon
 from qgis.core import (Qgis, QgsApplication, QgsProject, QgsGeometry, QgsFields,
                        QgsCoordinateReferenceSystem, QgsCoordinateTransform,
                        QgsFeature, QgsVectorLayer, QgsSnappingConfig, QgsRectangle,
-                       QgsUnitTypes, QgsPointXY)
+                       QgsUnitTypes, QgsPointXY, NULL)
 from ..split_engine import VERSION, SplitEngine, SplitOptions, InputFeature, SplitError, area_tolerance
 from ..parallel_branches import BranchSearchLimit
 from ..qgis_backend import QgisBackend, qgis_enum
@@ -323,6 +323,23 @@ class QgisTests(unittest.TestCase):
             self.assertEqual(f["area_val"],42.5)
             self.assertEqual(f["source_fid_2"],17)
         self.assertEqual(output.crs(),b.crs)
+
+    def test_native_field_types_unknown_to_memory_layers(self):
+        big = 2 ** 64 - 1
+        for kind, value, expected in (
+                ("UInt", 2 ** 32 - 1, 2 ** 32 - 1), ("ULongLong", 2 ** 63 - 1, 2 ** 63 - 1),
+                ("ULongLong", big, str(big)), ("Float", 0.5, 0.5), ("UInt", None, None)):
+            with self.subTest(kind=kind, value=value):
+                field = _new_field("ID", kind)
+                field.setAlias("Alias")
+                fields = QgsFields()
+                fields.append(field)
+                r, b, _ = split(attributes=(value,))
+                output = build_output_layer(b.crs, fields, r, b.unit_abbrev, "TYPES")
+                self.assertEqual(output.fields()[0].alias(), "Alias")
+                for f in output.getFeatures():
+                    got = f["ID"]
+                    self.assertEqual(None if got == NULL else got, expected)
 
     def test_native_custom_CRS(self):
         crs=QgsCoordinateReferenceSystem()

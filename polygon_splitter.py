@@ -72,6 +72,29 @@ def _new_field(name, kind):
     return QgsField(name, getattr(QVariant, kind))
 
 
+def _enum_int(value):
+    return int(getattr(value, "value", value))
+
+
+# Memory layers do not support these types: use a wider one that keeps the values.
+_WIDER_KINDS = {_enum_int(qt_enum(QMetaType, "Type", name)): kind for name, kind in (
+    ("UInt", "LongLong"), ("ULongLong", "LongLong"), ("Float", "Double"))}
+
+
+def _widen_field(field, values):
+    """Change an unsupported field type; return the function converting its values."""
+    kind = _WIDER_KINDS.get(_enum_int(field.type()))
+    if kind is None:
+        return None
+    as_text = any(isinstance(value, int) and value > 2 ** 63 - 1 for value in values)
+    wider = _new_field(field.name(), "String" if as_text else kind)
+    field.setType(wider.type())
+    field.setTypeName("")
+    field.setLength(0)
+    field.setPrecision(0)
+    return (lambda value: str(value) if isinstance(value, int) else value) if as_text else None
+
+
 def build_output_layer(crs, source_fields, result, unit, source_name):
     """Build and verify the complete layer BEFORE registering it in a project.
 
@@ -85,12 +108,17 @@ def build_output_layer(crs, source_fields, result, unit, source_name):
         raise SplitError(tr("Could not create the temporary output layer."))
     output.setCrs(QgsCoordinateReferenceSystem(crs))  # Keeps custom CRS without authid too.
     fields = []
-    for field in source_fields:
+    converters = {}
+    for index, field in enumerate(source_fields):
         copy = QgsField(field)
         # One source attribute can occur in several child features, so do not
         # transfer unique/default-expression constraints intended for source IDs.
         copy.setConstraints(QgsFieldConstraints())
         copy.setDefaultValueDefinition(QgsDefaultValue())
+        converter = _widen_field(copy, (part.attributes[index] for part in result.parts
+                                        if index < len(part.attributes)))
+        if converter is not None:
+            converters[index] = converter
         fields.append(copy)
     names = diagnostic_names([f.name() for f in fields])
     fields.extend(_new_field(names[name], kind) for name, kind in DIAGNOSTIC_FIELDS)
@@ -110,7 +138,10 @@ def build_output_layer(crs, source_fields, result, unit, source_name):
             raise SplitError(tr("Cannot safely convert the polygon to the output geometry type."))
         feature = QgsFeature(output.fields())
         feature.setGeometry(geometry)
-        feature.setAttributes(list(part.attributes) + diagnostic_values(part, global_id, unit))
+        attributes = list(part.attributes)
+        for index, converter in converters.items():
+            attributes[index] = converter(attributes[index])
+        feature.setAttributes(attributes + diagnostic_values(part, global_id, unit))
         features.append(feature)
     add_result = provider.addFeatures(features)
     ok = bool(add_result[0]) if isinstance(add_result, tuple) else bool(add_result)

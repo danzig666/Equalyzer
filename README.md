@@ -105,7 +105,7 @@ The output keeps the source attributes and adds these diagnostic fields (renamed
 
 ## Tests
 
-For 1.6.6, [all 36 native tests passed](tests/reports/qgis_4_4_1_linux_1_6_6.txt) in **QGIS Desktop 4.4.1 on Linux** with the English and Hungarian interfaces. This version was not run on Windows.
+For 1.6.6, [all 36 native tests passed](tests/reports/qgis_4_4_1_linux_1_6_6.txt) in **QGIS Desktop 4.4.1 on Linux** with the English and Hungarian interfaces. The current suite of 37 native tests also passed on **Windows** with the Python environment of QGIS 4.4.1 and on **QGIS 3.44.17** on Linux, both without a visible window. On Windows the plugin was also loaded and unloaded in QGIS Desktop 4.4.1.
 
 For 1.6.5, [desktop layout checks](tests/reports/layout_1_6_5.txt) cover compact, default and expanded dialogs in English and Hungarian QGIS, including a 32-part preview.
 

@@ -17,6 +17,7 @@ changelog = 1.6.6
   - Add an optional smallest remainder setting to target area mode. Off by default.
   - Reject parts joined only by a strip under 1 mm that a cut created.
   - Fix rotated branching parcels being reported as impossible because of rounding debris.
+  - Fix splitting layers that have unsigned integer or 32-bit float fields.
   1.6.5
   - Expand the preview table and group related controls.
   - Simplify area labels and show unrounded values on hover.

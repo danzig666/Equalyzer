@@ -5,6 +5,7 @@
 - Add a "Smallest remainder" setting to target area mode. A remainder below it is shared equally among the parts of its polygon instead of becoming a hairline strip. It is off by default.
 - Reject parts whose two sides are joined only by a strip thinner than 1 mm. The area tolerance could hide such a strip and make an impossible split look successful. Narrow necks already present in the source polygon are still accepted.
 - Keep a correct local cut when rounding leaves zero-area debris beside it. Some rotated branching parcels were reported as impossible.
+- Fix splitting layers that have unsigned integer or 32-bit float fields. It stopped with "Some attribute fields were not created".
 - Refresh the target area screenshot and run the native tests in QGIS Desktop 4.4.1 on Linux.
 
 ## 1.6.5
